@@ -16,4 +16,5 @@ jinja2>=3.1.2
 websockets>=11.0.3
 imageio-ffmpeg>=0.5.0
 firebase-admin>=6.0.0
+XlsxWriter>=3.1.0
 

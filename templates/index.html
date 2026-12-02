@@ -551,7 +551,7 @@
                     </div>
                 </div>
 
-                <!-- Quick Date Presets -->
+                <!-- Quick Date Presets & Export Excel -->
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-3 mt-3 border-t border-slate-800/80 text-xs">
                     <div class="flex flex-wrap items-center gap-1.5">
                         <span class="text-[11px] text-slate-400 font-medium mr-1 flex items-center gap-1">
@@ -563,6 +563,12 @@
                         <button type="button" onclick="setHistoryDatePreset('this_month')" class="px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/80 text-[11px] font-medium transition-all">Tháng này</button>
                         <button type="button" onclick="setHistoryDatePreset('clear')" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-800 hover:border-rose-800/60 text-[11px] font-medium transition-all" title="Xóa lọc theo ngày"><i class="fa-solid fa-trash-can text-[10px] mr-1"></i>Xóa ngày</button>
                     </div>
+                    <button type="button" id="btn-export-history-excel" onclick="exportHistoryLogsExcel()"
+                        class="px-3.5 py-1.5 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-sm active:scale-[0.98]"
+                        title="Xuất danh sách theo bộ lọc hiện tại ra file Excel (.xlsx)">
+                        <i class="fa-solid fa-file-excel text-sm"></i>
+                        <span>Xuất Excel</span>
+                    </button>
                 </div>
             </div>
 
@@ -5900,8 +5906,7 @@
             }
         }
 
-        async function fetchHistoryLogs(page = 1) {
-            currentHistoryPage = page;
+        function buildHistoryFilterQueryParams() {
             const plate = document.getElementById('filter-plate') ? document.getElementById('filter-plate').value.trim() : '';
             const startDate = document.getElementById('filter-start-date') ? document.getElementById('filter-start-date').value.trim() : '';
             const endDate = document.getElementById('filter-end-date') ? document.getElementById('filter-end-date').value.trim() : '';
@@ -5914,25 +5919,31 @@
 
             if (startDate && endDate && startDate > endDate) {
                 showToast("Khoảng thời gian không hợp lệ: 'Từ ngày' phải nhỏ hơn hoặc bằng 'Đến ngày'!", "warning");
-                return;
+                return null;
             }
 
-            let url = `/api/v1/vehicle-logs?page=${page}&page_size=20`;
-            if (currentHistoryMode === 'trash') {
-                url += '&is_deleted=true';
-            } else {
-                url += '&is_deleted=false';
-            }
+            const params = new URLSearchParams();
+            params.set('is_deleted', currentHistoryMode === 'trash' ? 'true' : 'false');
+            if (plate) params.set('plate_number', plate);
+            if (startDate) params.set('start_date', startDate);
+            if (endDate) params.set('end_date', endDate);
+            if (zone) params.set('zone_code', zone);
+            if (camId) params.set('camera_id', camId);
+            if (status) params.set('action_status', status);
+            if (vtype) params.set('vehicle_type', vtype);
+            if (vview) params.set('vehicle_view', vview);
+            if (classification) params.set('vehicle_classification', classification);
+            return params;
+        }
 
-            if (plate) url += `&plate_number=${encodeURIComponent(plate)}`;
-            if (startDate) url += `&start_date=${encodeURIComponent(startDate)}`;
-            if (endDate) url += `&end_date=${encodeURIComponent(endDate)}`;
-            if (zone) url += `&zone_code=${encodeURIComponent(zone)}`;
-            if (camId) url += `&camera_id=${encodeURIComponent(camId)}`;
-            if (status) url += `&action_status=${encodeURIComponent(status)}`;
-            if (vtype) url += `&vehicle_type=${encodeURIComponent(vtype)}`;
-            if (vview) url += `&vehicle_view=${encodeURIComponent(vview)}`;
-            if (classification) url += `&vehicle_classification=${encodeURIComponent(classification)}`;
+        async function fetchHistoryLogs(page = 1) {
+            currentHistoryPage = page;
+            const params = buildHistoryFilterQueryParams();
+            if (!params) return;
+
+            params.set('page', String(page));
+            params.set('page_size', '20');
+            const url = `/api/v1/vehicle-logs?${params.toString()}`;
 
             try {
                 const res = await fetch(url, { headers: getAuthHeaders() });
@@ -5947,6 +5958,53 @@
                 renderHistoryTable(data.items);
                 renderPagination(data.page, data.total, data.page_size);
             } catch (err) { }
+        }
+
+        async function exportHistoryLogsExcel() {
+            const params = buildHistoryFilterQueryParams();
+            if (!params) return;
+
+            const btn = document.getElementById('btn-export-history-excel');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-sm"></i><span>Đang xuất Excel...</span>';
+            }
+
+            try {
+                const url = `/api/v1/vehicle-logs/export-excel?${params.toString()}`;
+                const res = await fetch(url, { headers: getAuthHeaders() });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    showToast("Lỗi khi xuất Excel: " + (err.detail || `HTTP ${res.status}`), "error");
+                    return;
+                }
+
+                const blob = await res.blob();
+                let filename = `Lich_su_nhan_dang_xe_${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')}.xlsx`;
+                const disposition = res.headers.get('Content-Disposition') || '';
+                const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^";\n]+)/i);
+                if (match && match[1]) {
+                    filename = decodeURIComponent(match[1].replace(/"/g, '').trim());
+                }
+
+                const blobUrl = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(blobUrl);
+
+                showToast("Đã xuất file Excel báo cáo lịch sử sự kiện!", "success");
+            } catch (err) {
+                showToast("Lỗi kết nối khi xuất Excel: " + err, "error");
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-file-excel text-sm"></i><span>Xuất Excel</span>';
+                }
+            }
         }
 
         function resetHistoryFilters() {
