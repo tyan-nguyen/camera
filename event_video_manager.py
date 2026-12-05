@@ -10,7 +10,7 @@ from typing import Dict, List, Optional, Tuple, Any
 from config import settings
 from settings_manager import settings_manager
 from database import SessionLocal
-from models import VehicleLog
+from models import VehicleLog, PersonLog
 from websocket_manager import websocket_manager
 from video_recorder import FFmpegPipeVideoWriter
 
@@ -34,7 +34,8 @@ class EventClipCollector:
         output_dir: str,
         output_filename: str,
         rel_path: str,
-        log_id: Optional[int] = None
+        log_id: Optional[int] = None,
+        log_type: str = "vehicle",
     ):
         self.event_token = event_token
         self.camera_id = camera_id
@@ -47,6 +48,7 @@ class EventClipCollector:
         self.output_filename = output_filename
         self.rel_path = rel_path
         self.log_id = log_id
+        self.log_type = log_type or "vehicle"
         self.lock = threading.Lock()
         self.is_completed = False
         self.is_encoded = False
@@ -78,6 +80,7 @@ class EventVideoManager:
         self.active_collectors: Dict[str, EventClipCollector] = {}
         # event_token -> log_id (nếu log_id được liên kết trước hoặc sau khi mã hóa)
         self.token_to_log_id: Dict[str, int] = {}
+        self.token_to_log_type: Dict[str, str] = {}
         # event_token -> encoded rel_path (nếu clip mã hóa xong trước khi log_id được gắn)
         self.completed_clips: Dict[str, str] = {}
         # Worker thread kiểm tra timeout và xuất video
@@ -109,10 +112,15 @@ class EventVideoManager:
         now_ts = time.time()
         
         # Tối ưu kích thước: nếu khung hình quá lớn (> 1280px), scale về max 1280px để tiết kiệm RAM & CPU
+        # Luôn đảm bảo width và height là số chẵn (libx264 + yuv420p yêu cầu chia hết cho 2)
         h, w = frame.shape[:2]
         if w > 1280:
             new_w = 1280
-            new_h = int(h * (1280.0 / w))
+            new_h = max(2, int(h * (1280.0 / w)) & ~1)
+            buffered_frame = cv2.resize(frame, (new_w, new_h), interpolation=cv2.INTER_AREA)
+        elif (w % 2 != 0) or (h % 2 != 0):
+            new_w = max(2, w & ~1)
+            new_h = max(2, h & ~1)
             buffered_frame = cv2.resize(frame, (new_w, new_h), interpolation=cv2.INTER_AREA)
         else:
             buffered_frame = frame.copy()
@@ -138,7 +146,8 @@ class EventVideoManager:
         event_token: str,
         plate_number: str,
         detected_at: Optional[datetime] = None,
-        log_id: Optional[int] = None
+        log_id: Optional[int] = None,
+        log_type: str = "vehicle",
     ) -> Optional[str]:
         """
         Kích hoạt thu thập video sự kiện từ T-5s đến T+5s.
@@ -192,36 +201,40 @@ class EventVideoManager:
             output_dir=target_dir,
             output_filename=video_filename,
             rel_path=rel_path,
-            log_id=log_id
+            log_id=log_id,
+            log_type=log_type,
         )
 
         with self.lock:
             self.active_collectors[event_token] = collector
+            self.token_to_log_type[event_token] = log_type or "vehicle"
             if log_id:
                 self.token_to_log_id[event_token] = log_id
 
         logger.info(
-            f"[EventVideoManager] Started clip collection for [{plate_number}] on Cam #{camera_id} "
+            f"[EventVideoManager] Started clip collection for [{plate_number}] ({log_type}) on Cam #{camera_id} "
             f"(Pre-frames: {len(pre_frames)}, Target end in {post_sec}s -> {video_filename})"
         )
         return rel_path
 
-    def attach_log_id(self, event_token: str, log_id: int):
-        """Gắn log_id sau khi bản ghi VehicleLog được tạo trong CSDL"""
+    def attach_log_id(self, event_token: str, log_id: int, log_type: str = "vehicle"):
+        """Gắn log_id sau khi bản ghi VehicleLog hoặc PersonLog được tạo trong CSDL"""
         if not event_token or not log_id:
             return
 
         with self.lock:
             self.token_to_log_id[event_token] = log_id
+            self.token_to_log_type[event_token] = log_type or "vehicle"
             collector = self.active_collectors.get(event_token)
             if collector:
                 collector.log_id = log_id
+                collector.log_type = log_type or "vehicle"
             
             # Nếu clip đã mã hóa xong trước đó, cập nhật ngay vào CSDL
             rel_path = self.completed_clips.pop(event_token, None)
 
         if rel_path:
-            self._update_log_video_path(log_id, rel_path, collector.plate_number if collector else "")
+            self._update_log_video_path(log_id, rel_path, collector.plate_number if collector else "", log_type=log_type)
 
     def _monitor_loop(self):
         """Vòng lặp chạy ngầm kiểm tra các collector đã hoàn thành thời gian hứng khung hình (+5s)"""
@@ -261,6 +274,8 @@ class EventVideoManager:
         frames_data.sort(key=lambda x: x[0])
         first_frame = frames_data[0][1]
         h, w = first_frame.shape[:2]
+        w = max(2, w & ~1)
+        h = max(2, h & ~1)
 
         # Tính toán FPS thực tế dựa trên độ dài thời gian của các frame
         total_frames = len(frames_data)
@@ -291,41 +306,55 @@ class EventVideoManager:
                 # Lấy log_id nếu đã có
                 with self.lock:
                     log_id = collector.log_id or self.token_to_log_id.get(collector.event_token)
+                    log_type = collector.log_type or self.token_to_log_type.get(collector.event_token, "vehicle")
                     if not log_id:
                         # Lưu tạm để attach_log_id cập nhật sau
                         self.completed_clips[collector.event_token] = collector.rel_path
 
                 if log_id:
-                    self._update_log_video_path(log_id, collector.rel_path, collector.plate_number)
+                    self._update_log_video_path(log_id, collector.rel_path, collector.plate_number, log_type=log_type)
             else:
                 logger.warning(f"❌ [EventVideoManager] Failed to create valid event clip: {output_filepath}")
         except Exception as e:
             logger.error(f"[EventVideoManager] Error encoding event clip: {e}")
 
-    def _update_log_video_path(self, log_id: int, rel_path: str, plate_number: str):
-        """Cập nhật video_path vào VehicleLog trong CSDL và gửi WebSocket thông báo tới UI"""
+    def _update_log_video_path(self, log_id: int, rel_path: str, plate_number: str, log_type: str = "vehicle"):
+        """Cập nhật video_path vào VehicleLog hoặc PersonLog trong CSDL và gửi WebSocket thông báo tới UI"""
         db = SessionLocal()
         try:
-            log_item = db.query(VehicleLog).filter(VehicleLog.id == log_id).first()
-            if log_item:
-                log_item.video_path = rel_path
-                db.commit()
-                logger.info(f"[EventVideoManager] Linked event clip to VehicleLog #{log_id} ({plate_number}): {rel_path}")
-
-                # Gửi thông báo WebSocket tới tất cả các client Web đang mở
-                video_url = f"/static/captures/{rel_path}"
-                websocket_manager.broadcast_sync({
-                    "event": "vehicle_log_video_ready",
-                    "data": {
-                        "id": log_id,
-                        "plate_number": plate_number,
-                        "video_path": video_url,
-                        "video_url": video_url
-                    }
-                })
+            video_url = f"/static/captures/{rel_path}"
+            if (log_type or "vehicle").lower() == "person":
+                p_item = db.query(PersonLog).filter(PersonLog.id == log_id).first()
+                if p_item:
+                    p_item.video_path = rel_path
+                    db.commit()
+                    logger.info(f"[EventVideoManager] Linked event clip to PersonLog #{log_id}: {rel_path}")
+                    websocket_manager.broadcast_sync({
+                        "event": "person_log_video_ready",
+                        "data": {
+                            "id": log_id,
+                            "video_path": video_url,
+                            "video_url": video_url,
+                        }
+                    })
+            else:
+                log_item = db.query(VehicleLog).filter(VehicleLog.id == log_id).first()
+                if log_item:
+                    log_item.video_path = rel_path
+                    db.commit()
+                    logger.info(f"[EventVideoManager] Linked event clip to VehicleLog #{log_id} ({plate_number}): {rel_path}")
+                    websocket_manager.broadcast_sync({
+                        "event": "vehicle_log_video_ready",
+                        "data": {
+                            "id": log_id,
+                            "plate_number": plate_number,
+                            "video_path": video_url,
+                            "video_url": video_url
+                        }
+                    })
         except Exception as e:
             db.rollback()
-            logger.error(f"[EventVideoManager] Failed to update VehicleLog #{log_id} with video_path: {e}")
+            logger.error(f"[EventVideoManager] Failed to update {log_type} #{log_id} with video_path: {e}")
         finally:
             db.close()
 

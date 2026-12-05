@@ -99,7 +99,12 @@ def init_db():
                 ("traffic_direction", "VARCHAR(50) DEFAULT 'TWO_WAY'"),
                 ("webhook_events", "VARCHAR(100) DEFAULT 'CREATE,UPDATE'"),
                 ("is_recording", "BOOLEAN DEFAULT FALSE"),
-                ("display_order", "INT DEFAULT 0")
+                ("display_order", "INT DEFAULT 0"),
+                ("person_cooldown_seconds", "INT DEFAULT 15"),
+                ("person_alert_enabled", "BOOLEAN DEFAULT TRUE"),
+                ("person_in_direction", "VARCHAR(30) DEFAULT 'TOP_TO_BOTTOM'"),
+                ("person_direction_filter", "VARCHAR(20) DEFAULT 'BOTH'"),
+                ("person_identify_enabled", "BOOLEAN DEFAULT FALSE")
             ]:
                 try:
                     conn.execute(text(f"ALTER TABLE cameras ADD COLUMN {col} {col_type};"))
@@ -207,6 +212,31 @@ def init_db():
                 except Exception:
                     pass
 
+            # 5. Bảng person_logs: monitoring_event_id, monitoring_event_title, identity columns
+            for col, col_type in [
+                ("monitoring_event_id", "INT NULL"),
+                ("monitoring_event_title", "VARCHAR(255) NULL"),
+                ("known_person_id", "INT NULL"),
+                ("person_name", "VARCHAR(150) NULL"),
+                ("person_code", "VARCHAR(50) NULL"),
+                ("identity_score", "FLOAT NULL"),
+                ("identify_method", "VARCHAR(20) NULL"),
+                ("image_face_path", "VARCHAR(500) NULL")
+            ]:
+                try:
+                    conn.execute(text(f"ALTER TABLE person_logs ADD COLUMN {col} {col_type};"))
+                    conn.commit()
+                    logger.info(f"Added {col} column to person_logs table.")
+                except Exception:
+                    pass
+
+            # 6. Bảng person_monitoring_events: summary
+            try:
+                conn.execute(text("ALTER TABLE person_monitoring_events ADD COLUMN summary TEXT NULL;"))
+                conn.commit()
+            except Exception:
+                pass
+
     except Exception as e:
         logger.warning(f"Database column migration note: {e}")
 
@@ -215,7 +245,13 @@ def init_db():
         try:
             with engine.connect() as conn:
                 conn.execute(text(f"ALTER DATABASE `{settings.DB_NAME}` CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci;"))
-                for table_name in ["cameras", "vehicle_logs", "system_settings", "users", "action_groups", "user_camera_permissions", "device_tokens", "video_recordings", "video_export_jobs", "webhook_sync_queue"]:
+                for table_name in [
+                    "cameras", "vehicle_logs", "person_logs", "system_settings", "users",
+                    "action_groups", "user_camera_permissions", "device_tokens",
+                    "video_recordings", "video_export_jobs", "webhook_sync_queue",
+                    "person_monitoring_event_types", "person_monitoring_events", "camera_person_event_types",
+                    "known_persons", "known_person_faces", "person_appearance_cache"
+                ]:
                     try:
                         conn.execute(text(f"ALTER TABLE `{table_name}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"))
                     except Exception:

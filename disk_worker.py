@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from config import settings
 from database import SessionLocal
-from models import VehicleLog, Camera, ActionGroup
+from models import VehicleLog, PersonLog, Camera, ActionGroup
 from vision_api import call_openai_vision_api, call_gemini_vision_api, call_lmstudio_vision_api
 from notification_service import notification_service
 from webhook_service import webhook_circuit_breaker, enqueue_webhook_event
@@ -729,6 +729,7 @@ class AsyncDiskWorker:
         if websocket_manager:
             notification_service.set_websocket_manager(websocket_manager)
         self.api_executor = ThreadPoolExecutor(max_workers=5)
+        self._last_person_voice_at = {}
 
     def start(self):
         self.running = True
@@ -754,7 +755,9 @@ class AsyncDiskWorker:
             try:
                 event = self.work_queue.get(timeout=1.0)
                 if event:
-                    if event.get("need_api_ocr"):
+                    if event.get("event_category") == "PERSON":
+                        self._save_person_event(event)
+                    elif event.get("need_api_ocr"):
                         self.api_executor.submit(self._async_vision_api_task, event)
                     else:
                         self._save_event(event)
@@ -1019,6 +1022,200 @@ class AsyncDiskWorker:
         except Exception as e:
             db.rollback()
             logger.error(f"Failed to INSERT vehicle_log to Database: {e}")
+        finally:
+            db.close()
+
+    def _save_person_event(self, event: dict):
+        """Lưu sự kiện phát hiện người xuất hiện / ra vào cửa độc lập vào bảng person_logs."""
+        camera_id = event["camera_id"]
+        person_count = int(event.get("person_count", 1) or 1)
+        direction = (event.get("direction") or "APPEAR").upper()
+        confidence_score = float(event.get("confidence_score", 0.85))
+        full_frame = event["full_frame"]
+        person_crop = event.get("person_crop") if event.get("person_crop") is not None else full_frame
+
+        now = datetime.now()
+        date_folder = now.strftime("%Y/%m/%d")
+        cam_folder = f"cam_{camera_id}"
+
+        target_dir = os.path.join(settings.CAPTURES_DIR, date_folder, cam_folder)
+        os.makedirs(target_dir, exist_ok=True)
+
+        timestamp_str = now.strftime("%Y%m%d_%H%M%S_%f")[:19]
+        full_filename = f"{timestamp_str}_person_full_{direction}.webp"
+        crop_filename = f"{timestamp_str}_person_crop_{direction}.webp"
+
+        full_filepath = os.path.join(target_dir, full_filename)
+        crop_filepath = os.path.join(target_dir, crop_filename)
+
+        self._save_webp(full_frame, full_filepath, quality=settings.WEBP_QUALITY)
+        self._save_webp(person_crop, crop_filepath, quality=settings.WEBP_QUALITY)
+
+        rel_full_path = os.path.normpath(os.path.join(date_folder, cam_folder, full_filename)).replace("\\", "/")
+        rel_crop_path = os.path.normpath(os.path.join(date_folder, cam_folder, crop_filename)).replace("\\", "/")
+
+        db = SessionLocal()
+        try:
+            cam = db.query(Camera).filter(Camera.id == camera_id).first()
+            cam_name = cam.camera_name if cam else f"Camera #{camera_id}"
+            zone_code = (cam.zone_code if cam else None) or "TRUONGLAI"
+            zone_name = (cam.zone_name if cam else None) or "Trường Lái"
+            alert_enabled = bool(getattr(cam, "person_alert_enabled", True)) if cam else True
+            identify_enabled = bool(getattr(cam, "person_identify_enabled", event.get("person_identify_enabled", False))) if cam else bool(event.get("person_identify_enabled", False))
+            cam_cooldown = max(1, int(getattr(cam, "person_cooldown_seconds", 15) or 15)) if cam else 15
+
+            monitoring_event_id = event.get("monitoring_event_id")
+            monitoring_event_title = event.get("monitoring_event_title")
+
+            # Nhận dạng danh tính (chỉ thực hiện khi camera bật person_identify_enabled)
+            known_person_id = None
+            person_name = None
+            person_code = None
+            identity_score = None
+            identify_method = None
+            rel_face_path = None
+            custom_voice_text = None
+
+            if identify_enabled:
+                try:
+                    from face_recognition_service import face_recognition_service
+                    ident = face_recognition_service.identify_person_from_event(
+                        person_crop=person_crop,
+                        face_candidates=event.get("face_candidates"),
+                        camera_id=camera_id,
+                    )
+                    identify_method = ident.get("method")
+                    identity_score = ident.get("score")
+                    face_crop_img = ident.get("face_crop")
+                    if face_crop_img is not None and face_crop_img.size > 0:
+                        face_filename = f"{timestamp_str}_person_face_{direction}.webp"
+                        face_filepath = os.path.join(target_dir, face_filename)
+                        self._save_webp(face_crop_img, face_filepath, quality=90)
+                        rel_face_path = os.path.normpath(os.path.join(date_folder, cam_folder, face_filename)).replace("\\", "/")
+
+                    if ident.get("matched"):
+                        known_person_id = ident.get("known_person_id")
+                        person_name = ident.get("person_name")
+                        person_code = ident.get("person_code")
+                        custom_voice_text = ident.get("custom_voice_text")
+                    elif identify_method == "UNKNOWN_FACE":
+                        person_name = "Người lạ"
+                except Exception as id_err:
+                    logger.warning(f"Face identity recognition note on Cam #{camera_id}: {id_err}")
+
+            if person_name and known_person_id is not None:
+                method_desc = "Trang phục ca" if identify_method == "BODY_REID" else "Khuôn mặt"
+                if direction == "IN":
+                    summary = f"Nhận diện {person_name} đi vào cửa ({method_desc})"
+                    default_voice = f"Phát hiện {person_name} đi vào tại {cam_name}"
+                elif direction == "OUT":
+                    summary = f"Nhận diện {person_name} đi ra cửa ({method_desc})"
+                    default_voice = f"Phát hiện {person_name} đi ra tại {cam_name}"
+                else:
+                    summary = f"Nhận diện {person_name} xuất hiện ({method_desc})"
+                    default_voice = f"Phát hiện {person_name} tại {cam_name}"
+
+                voice_msg = (custom_voice_text or "").strip() or default_voice
+                # Chống đọc lặp cùng 1 người trên cùng camera trong khoảng cooldown
+                voice_key = (camera_id, known_person_id)
+                last_v = self._last_person_voice_at.get(voice_key)
+                if last_v and (now - last_v).total_seconds() < cam_cooldown:
+                    voice_msg = None
+                else:
+                    self._last_person_voice_at[voice_key] = now
+                alert_level = "normal" if direction == "OUT" else "warning"
+            elif person_name == "Người lạ":
+                if direction == "IN":
+                    summary = f"Cảnh báo người lạ ({person_count} người) đi vào cửa"
+                    voice_msg = f"Cảnh báo người lạ đi vào tại {cam_name}" if alert_enabled else None
+                elif direction == "OUT":
+                    summary = f"Cảnh báo người lạ ({person_count} người) đi ra cửa"
+                    voice_msg = f"Cảnh báo người lạ đi ra tại {cam_name}" if alert_enabled else None
+                else:
+                    summary = f"Cảnh báo người lạ ({person_count} người) xuất hiện"
+                    voice_msg = f"Cảnh báo người lạ xuất hiện tại {cam_name}" if alert_enabled else None
+                alert_level = "danger"
+            else:
+                if direction == "IN":
+                    summary = f"Phát hiện {person_count} người đi vào cửa"
+                    voice_msg = f"Phát hiện người đi vào tại {cam_name}" if alert_enabled else None
+                    alert_level = "warning"
+                elif direction == "OUT":
+                    summary = f"Phát hiện {person_count} người đi ra cửa"
+                    voice_msg = f"Phát hiện người đi ra tại {cam_name}" if alert_enabled else None
+                    alert_level = "normal"
+                else:
+                    summary = f"Phát hiện {person_count} người xuất hiện trong vùng giám sát"
+                    voice_msg = f"Phát hiện người xuất hiện tại {cam_name}" if alert_enabled else None
+                    alert_level = "warning"
+
+            p_entry = PersonLog(
+                camera_id=camera_id,
+                person_count=person_count,
+                direction=direction,
+                confidence_score=confidence_score,
+                image_full_path=rel_full_path,
+                image_crop_path=rel_crop_path,
+                zone_code=zone_code,
+                alert_level=alert_level,
+                summary=summary,
+                monitoring_event_id=monitoring_event_id,
+                monitoring_event_title=monitoring_event_title,
+                known_person_id=known_person_id,
+                person_name=person_name,
+                person_code=person_code,
+                identity_score=identity_score,
+                identify_method=identify_method,
+                image_face_path=rel_face_path,
+                detected_at=now,
+                is_deleted=False,
+            )
+            db.add(p_entry)
+            db.commit()
+            db.refresh(p_entry)
+
+            event_token = event.get("event_token")
+            if event_token:
+                try:
+                    event_video_manager.attach_log_id(event_token, p_entry.id, log_type="person")
+                except Exception as ev_err:
+                    logger.warning(f"Failed to attach person_log_id {p_entry.id} to event_video_manager: {ev_err}")
+
+            logger.info(
+                f"Saved PersonLog ID {p_entry.id} on [{cam_name}] - Dir: {direction}, Count: {person_count}, Name: {person_name or '-'}, Method: {identify_method or '-'}"
+            )
+
+            dispatch_payload = {
+                "id": p_entry.id,
+                "camera_id": camera_id,
+                "camera_name": cam_name,
+                "person_count": person_count,
+                "direction": direction,
+                "confidence_score": confidence_score,
+                "zone_code": zone_code,
+                "zone_name": zone_name,
+                "alert_level": alert_level,
+                "summary": summary,
+                "monitoring_event_id": monitoring_event_id,
+                "monitoring_event_title": monitoring_event_title,
+                "known_person_id": known_person_id,
+                "person_name": person_name,
+                "person_code": person_code,
+                "identity_score": identity_score,
+                "identify_method": identify_method,
+                "image_face_path": f"/static/captures/{rel_face_path}" if rel_face_path else None,
+                "voice_message": voice_msg,
+                "person_alert_enabled": bool(alert_enabled or (identify_enabled and known_person_id is not None)),
+                "image_full_path": f"/static/captures/{rel_full_path}",
+                "image_crop_path": f"/static/captures/{rel_crop_path}",
+                "video_path": f"/static/captures/{p_entry.video_path}" if p_entry.video_path else None,
+                "has_event_clip": bool(event_token),
+                "detected_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+            }
+            notification_service.dispatch_person_event(dispatch_payload)
+        except Exception as e:
+            db.rollback()
+            logger.error(f"Failed to INSERT person_log to Database: {e}")
         finally:
             db.close()
 

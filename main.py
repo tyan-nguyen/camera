@@ -18,8 +18,10 @@ from stream_manager import DynamicStreamManager
 from websocket_manager import websocket_manager
 from notification_service import notification_service
 from auth_utils import decode_access_token
-from routes import camera, history, settings as settings_route, tts, auth, users, action_groups, devices, playback, webhook_sync, search_shortcuts, external_api
+from routes import camera, history, person_history, person_schedules, known_persons, settings as settings_route, tts, auth, users, action_groups, devices, playback, webhook_sync, search_shortcuts, external_api
 from settings_manager import settings_manager
+from person_schedule_manager import person_schedule_manager
+from face_recognition_service import face_recognition_service
 from webhook_sync_worker import webhook_sync_worker
 from video_recorder import recover_orphaned_recordings
 from disk_cleanup import disk_cleanup_scheduler
@@ -59,6 +61,8 @@ async def lifespan(app: FastAPI):
     logger.info("Starting ANPR Multi-Zone Monitoring System...")
     init_db()
     settings_manager.reload_from_db()
+    person_schedule_manager.reload_from_db()
+    face_recognition_service.reload_embeddings()
     ai_engine.load_model()
     
     websocket_manager.set_loop(asyncio.get_running_loop())
@@ -106,6 +110,7 @@ app = FastAPI(
 app.mount("/static/captures", StaticFiles(directory=settings.CAPTURES_DIR), name="captures")
 app.mount("/static/recordings", StaticFiles(directory=settings.RECORDINGS_DIR), name="recordings")
 app.mount("/static/exports", StaticFiles(directory=settings.EXPORTS_DIR), name="exports")
+app.mount("/static/faces", StaticFiles(directory=settings.FACES_DIR), name="faces")
 
 # Setup Jinja2 templates
 templates = Jinja2Templates(directory=os.path.join(settings.BASE_DIR, "templates"))
@@ -117,6 +122,9 @@ app.include_router(camera.router)
 app.include_router(action_groups.router)
 app.include_router(devices.router)
 app.include_router(history.router)
+app.include_router(person_history.router)
+app.include_router(person_schedules.router)
+app.include_router(known_persons.router)
 app.include_router(playback.router)
 app.include_router(settings_route.router)
 app.include_router(tts.router)

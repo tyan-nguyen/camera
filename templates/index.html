@@ -164,7 +164,11 @@
                 </button>
                 <button onclick="switchTab('history')" id="tab-history"
                     class="tab-btn px-3.5 py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition-all duration-200 flex items-center">
-                    <i class="fa-solid fa-clock-rotate-left mr-2"></i>Tra Cứu Lịch Sử
+                    <i class="fa-solid fa-car mr-2"></i>Lịch Sử Biển Số
+                </button>
+                <button onclick="switchTab('person-history')" id="tab-person-history"
+                    class="tab-btn px-3.5 py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition-all duration-200 flex items-center">
+                    <i class="fa-solid fa-person-walking mr-2"></i>Phát Hiện Người
                 </button>
                 <button onclick="switchTab('cameras')" id="tab-cameras"
                     class="tab-btn role-admin-only px-3.5 py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition-all duration-200 flex items-center">
@@ -264,8 +268,13 @@
                 </button>
                 <button onclick="switchTabMobile('history')" id="mob-tab-history"
                     class="mob-tab-btn flex items-center justify-start space-x-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-300 bg-slate-900/80 border border-slate-800 hover:text-white transition-all">
-                    <i class="fa-solid fa-clock-rotate-left text-sm"></i>
-                    <span>Tra Cứu</span>
+                    <i class="fa-solid fa-car text-sm"></i>
+                    <span>LS Biển Số</span>
+                </button>
+                <button onclick="switchTabMobile('person-history')" id="mob-tab-person-history"
+                    class="mob-tab-btn flex items-center justify-start space-x-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-300 bg-slate-900/80 border border-slate-800 hover:text-white transition-all">
+                    <i class="fa-solid fa-person-walking text-sm"></i>
+                    <span>Phát Hiện Người</span>
                 </button>
                 <button onclick="switchTabMobile('cameras')" id="mob-tab-cameras"
                     class="mob-tab-btn role-admin-only flex items-center justify-start space-x-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-300 bg-slate-900/80 border border-slate-800 hover:text-white transition-all">
@@ -313,6 +322,9 @@
                     <select id="dashboard-func-filter" onchange="renderCameraGrid()" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500">
                         <option value="ALL">-- Tất cả chức năng --</option>
                         <option value="ANPR">📸 Camera Đọc Biển Số (AI)</option>
+                        <option value="PERSON_DETECTION">🚶 Nhận Diện Người (Ra/Vào)</option>
+                        <option value="PERSON_PRESENCE">🧍 Chỉ Phát Hiện Người (Không xét ra/vào)</option>
+                        <option value="ANPR_AND_PERSON">📸+🚶 Biển Số & Phát Hiện Người</option>
                         <option value="SURVEILLANCE">👁️ Camera Quan Sát (CCTV)</option>
                     </select>
                 </div>
@@ -325,17 +337,33 @@
 
             <!-- Realtime Event Log Banner -->
             <div id="dashboard-realtime-events-container" class="glass-panel rounded-2xl p-3.5 sm:p-5">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-0 mb-3.5">
-                    <h2 class="text-base sm:text-lg font-bold flex items-center space-x-2 text-white">
-                        <i class="fa-solid fa-bolt text-amber-400"></i>
-                        <span>Sự Kiện Ra / Vào Trực Tiếp (Real-time Feed)</span>
-                    </h2>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-base sm:text-lg font-bold flex items-center space-x-2 text-white mr-2">
+                            <i class="fa-solid fa-bolt text-amber-400"></i>
+                            <span>Sự Kiện Trực Tiếp</span>
+                        </h2>
+                        <div class="inline-flex bg-slate-900/90 p-1 rounded-xl border border-slate-800 space-x-1">
+                            <button type="button" id="dash-feed-tab-vehicle" onclick="switchDashboardFeedTab('vehicle')"
+                                class="px-3 py-1 rounded-lg text-xs font-semibold bg-blue-600 text-white shadow transition-all flex items-center space-x-1.5">
+                                <i class="fa-solid fa-car"></i>
+                                <span>Đọc Biển Số Xe</span>
+                            </button>
+                            <button type="button" id="dash-feed-tab-person" onclick="switchDashboardFeedTab('person')"
+                                class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all flex items-center space-x-1.5">
+                                <i class="fa-solid fa-person-walking"></i>
+                                <span>Phát Hiện Người</span>
+                                <span id="dash-person-unread-badge" class="hidden px-1.5 py-0.2 text-[10px] font-bold rounded-full bg-amber-500 text-slate-950">0</span>
+                            </button>
+                        </div>
+                    </div>
                     <span class="text-[11px] sm:text-xs text-slate-400 flex items-center space-x-1">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping inline-block"></span>
                         <span>Đồng bộ tức thì & Thông báo đẩy App</span>
                     </span>
                 </div>
-                <div class="overflow-x-auto -mx-3.5 sm:mx-0">
+                <!-- Bảng Realtime Biển Số Xe -->
+                <div id="dashboard-vehicle-feed-wrap" class="overflow-x-auto -mx-3.5 sm:mx-0">
                     <div class="inline-block min-w-full align-middle px-3.5 sm:px-0">
                         <table class="w-full text-left text-xs sm:text-sm text-slate-300">
                             <thead class="text-[10px] sm:text-xs uppercase bg-slate-900/80 text-slate-400 border-b border-slate-800">
@@ -354,6 +382,31 @@
                             <tbody id="realtime-log-body" class="divide-y divide-slate-800/80">
                                 <tr>
                                     <td colspan="9" class="p-6 text-center text-slate-500 text-xs sm:text-sm">Đang chờ sự kiện phát hiện xe từ luồng RTSP...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <!-- Bảng Realtime Phát Hiện Người -->
+                <div id="dashboard-person-feed-wrap" class="hidden overflow-x-auto -mx-3.5 sm:mx-0">
+                    <div class="inline-block min-w-full align-middle px-3.5 sm:px-0">
+                        <table class="w-full text-left text-xs sm:text-sm text-slate-300">
+                            <thead class="text-[10px] sm:text-xs uppercase bg-slate-900/80 text-slate-400 border-b border-slate-800">
+                                <tr>
+                                    <th class="p-2.5 sm:p-3 whitespace-nowrap">Thời gian</th>
+                                    <th class="p-2.5 sm:p-3 whitespace-nowrap">Camera & Vùng</th>
+                                    <th class="p-2.5 sm:p-3 whitespace-nowrap">Hướng Di Chuyển</th>
+                                    <th class="p-2.5 sm:p-3 whitespace-nowrap">Danh Tính</th>
+                                    <th class="p-2.5 sm:p-3 whitespace-nowrap">Số Người</th>
+                                    <th class="p-2.5 sm:p-3 whitespace-nowrap">Ghi Chú</th>
+                                    <th class="p-2.5 sm:p-3 whitespace-nowrap">Độ Tin Cậy</th>
+                                    <th class="p-2.5 sm:p-3 whitespace-nowrap">Ảnh Chụp</th>
+                                    <th class="p-2.5 sm:p-3 text-right whitespace-nowrap">Thao Tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="realtime-person-log-body" class="divide-y divide-slate-800/80">
+                                <tr>
+                                    <td colspan="9" class="p-6 text-center text-slate-500 text-xs sm:text-sm">Chưa có sự kiện phát hiện người gần đây...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -604,6 +657,244 @@
             <div class="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm text-slate-400">
                 <span id="pagination-info" class="text-center sm:text-left">Hiển thị 0 bản ghi</span>
                 <div class="flex flex-wrap items-center justify-center gap-1.5" id="pagination-btns"></div>
+            </div>
+        </div>
+
+        <!-- TAB 2B: PERSON DETECTION HISTORY & SEARCH (TÁCH BẢNG ĐỘC LẬP) -->
+        <div id="page-person-history" class="hidden space-y-4 sm:space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1 border-b border-slate-800/80">
+                <div class="flex items-center space-x-2 flex-wrap gap-y-2">
+                    <button id="subtab-person-all" onclick="switchPersonHistoryMode('all')"
+                        class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-amber-600 text-white shadow-lg shadow-amber-600/30 flex items-center space-x-2 whitespace-nowrap">
+                        <i class="fa-solid fa-person-walking"></i>
+                        <span>Sự Kiện Phát Hiện Người</span>
+                    </button>
+                    <button id="subtab-person-trash" onclick="switchPersonHistoryMode('trash')"
+                        class="role-admin-only hidden px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-rose-300 border border-slate-700/80 flex items-center space-x-2 whitespace-nowrap">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Thùng Rác</span>
+                        <span id="person-trash-count-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">0</span>
+                    </button>
+                    <button onclick="openPersonSchedulesModal()"
+                        class="role-admin-only hidden px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-slate-900/80 hover:bg-slate-800 text-amber-300 border border-amber-500/30 flex items-center space-x-2 whitespace-nowrap">
+                        <i class="fa-solid fa-calendar-days"></i>
+                        <span>Lịch Sự Kiện Giám Sát</span>
+                    </button>
+                    <button onclick="openKnownPersonsModal()"
+                        class="role-manager-admin-only px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-slate-900/80 hover:bg-slate-800 text-emerald-300 border border-emerald-500/30 flex items-center space-x-2 whitespace-nowrap">
+                        <i class="fa-solid fa-id-card"></i>
+                        <span>Danh Bạ Khuôn Mặt</span>
+                    </button>
+                    <button type="button" id="btn-quick-unidentified" onclick="toggleQuickUnidentifiedFilter()"
+                        class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-slate-900/80 hover:bg-slate-800 text-cyan-300 border border-cyan-500/30 flex items-center space-x-2 whitespace-nowrap"
+                        title="Lọc nhanh các ảnh chưa nhận dạng được tên để gán tên & train lại">
+                        <i class="fa-solid fa-user-tag"></i>
+                        <span>Chưa Nhận Dạng (Gán Tên)</span>
+                    </button>
+                </div>
+
+                <div class="flex items-center space-x-2">
+                    <div id="person-batch-actions" class="hidden items-center space-x-2">
+                        <span class="px-2.5 py-1.5 text-xs font-bold rounded-xl bg-amber-600/20 text-amber-300 border border-amber-500/30 flex items-center space-x-1">
+                            <i class="fa-solid fa-check-double text-amber-400"></i>
+                            <span>Đã chọn: <strong id="person-selected-count" class="text-white">0</strong></span>
+                        </span>
+                        <button onclick="openTrainFromSelectedLogs()" id="btn-person-batch-train"
+                            class="px-3.5 py-1.5 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center space-x-1.5">
+                            <i class="fa-solid fa-id-card-clip"></i>
+                            <span>Gán Tên & Train</span>
+                        </button>
+                        <button onclick="batchDeleteSelectedPersonLogs()" id="btn-person-batch-delete"
+                            class="px-3.5 py-1.5 bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center space-x-1.5">
+                            <i class="fa-solid fa-trash-can"></i>
+                            <span>Xóa Đã Chọn</span>
+                        </button>
+                        <button onclick="batchRestoreSelectedPersonLogs()" id="btn-person-batch-restore"
+                            class="hidden px-3.5 py-1.5 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center space-x-1.5">
+                            <i class="fa-solid fa-rotate-left"></i>
+                            <span>Khôi Phục Đã Chọn</span>
+                        </button>
+                        <button onclick="batchPermanentDeleteSelectedPersonLogs()" id="btn-person-batch-permanent"
+                            class="hidden px-3.5 py-1.5 bg-rose-700/30 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/50 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center space-x-1.5">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                            <span>Xóa Hẳn Đã Chọn</span>
+                        </button>
+                        <button onclick="deselectAllPersonLogs()"
+                            class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 border border-slate-700 rounded-xl text-xs font-medium transition-all" title="Bỏ chọn tất cả">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <div id="person-trash-actions-container" class="hidden items-center space-x-2">
+                        <button onclick="emptyPersonTrash()"
+                            class="px-3.5 py-2 bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center space-x-1.5">
+                            <i class="fa-solid fa-dumpster-fire"></i>
+                            <span>Dọn Sạch Thùng Rác</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Person Filter Bar -->
+            <div class="glass-panel rounded-2xl p-3.5 sm:p-5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3 items-center w-full">
+                    <!-- 1. Từ ngày -->
+                    <div class="relative">
+                        <div class="flex items-center justify-between bg-slate-900/90 border border-slate-700/80 hover:border-slate-600 focus-within:border-cyan-500 rounded-xl px-3 py-2 text-xs sm:text-sm transition-all shadow-sm">
+                            <span class="text-[11px] font-semibold text-cyan-400 whitespace-nowrap mr-2 flex items-center gap-1.5">
+                                <i class="fa-solid fa-calendar-days text-cyan-400"></i> Từ ngày:
+                            </span>
+                            <input type="date" id="pfilter-start-date" onchange="fetchPersonHistoryLogs(1)"
+                                class="w-full bg-transparent text-xs sm:text-sm text-slate-200 focus:outline-none [color-scheme:dark] cursor-pointer font-medium">
+                            <button type="button" onclick="document.getElementById('pfilter-start-date').value=''; fetchPersonHistoryLogs(1);" class="text-slate-500 hover:text-rose-400 ml-1 p-0.5">
+                                <i class="fa-solid fa-xmark text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 2. Đến ngày -->
+                    <div class="relative">
+                        <div class="flex items-center justify-between bg-slate-900/90 border border-slate-700/80 hover:border-slate-600 focus-within:border-blue-500 rounded-xl px-3 py-2 text-xs sm:text-sm transition-all shadow-sm">
+                            <span class="text-[11px] font-semibold text-blue-400 whitespace-nowrap mr-2 flex items-center gap-1.5">
+                                <i class="fa-solid fa-calendar-check text-blue-400"></i> Đến ngày:
+                            </span>
+                            <input type="date" id="pfilter-end-date" onchange="fetchPersonHistoryLogs(1)"
+                                class="w-full bg-transparent text-xs sm:text-sm text-slate-200 focus:outline-none [color-scheme:dark] cursor-pointer font-medium">
+                            <button type="button" onclick="document.getElementById('pfilter-end-date').value=''; fetchPersonHistoryLogs(1);" class="text-slate-500 hover:text-rose-400 ml-1 p-0.5">
+                                <i class="fa-solid fa-xmark text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 3. Nguồn Camera -->
+                    <div>
+                        <select id="pfilter-camera" onchange="fetchPersonHistoryLogs(1)"
+                            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none focus:border-amber-500 text-slate-200">
+                            <option value="">-- Tất cả Camera --</option>
+                        </select>
+                    </div>
+
+                    <!-- 4. Khu vực / Vùng -->
+                    <div>
+                        <select id="pfilter-zone" onchange="fetchPersonHistoryLogs(1)"
+                            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none focus:border-amber-500 text-slate-200">
+                            <option value="">-- Tất cả Vùng --</option>
+                            <option value="TRUONGLAI">🚗 Trường Lái</option>
+                            <option value="KHO_BAI">📦 Kho Bãi</option>
+                            <option value="TRU_SO">🏢 Trụ Sở</option>
+                            <option value="KHO_XE">🚜 Bãi Xe</option>
+                        </select>
+                    </div>
+
+                    <!-- 5. Hướng di chuyển qua cửa (ROI) -->
+                    <div>
+                        <select id="pfilter-direction" onchange="fetchPersonHistoryLogs(1)"
+                            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none focus:border-amber-500 text-slate-200">
+                            <option value="">-- Tất cả Hướng Di Chuyển --</option>
+                            <option value="IN">↙️ Người Đi Vào Cửa (IN)</option>
+                            <option value="OUT">↗️ Người Đi Ra Cửa (OUT)</option>
+                            <option value="APPEAR">🧍 Xuất Hiện Trong Vùng (APPEAR)</option>
+                        </select>
+                    </div>
+
+                    <!-- 5B. Lọc theo Lịch Sự Kiện Giám Sát -->
+                    <div>
+                        <select id="pfilter-monitoring-event" onchange="fetchPersonHistoryLogs(1)"
+                            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none focus:border-amber-500 text-slate-200">
+                            <option value="">-- Tất cả Lịch Sự Kiện --</option>
+                        </select>
+                    </div>
+
+                    <!-- 5C. Lọc theo Danh Tính -->
+                    <div>
+                        <select id="pfilter-identity" onchange="syncQuickUnidentifiedBtn(); fetchPersonHistoryLogs(1)"
+                            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none focus:border-emerald-500 text-slate-200">
+                            <option value="">-- Tất cả Danh Tính --</option>
+                            <option value="KNOWN">🪪 Đã nhận diện tên</option>
+                            <option value="UNIDENTIFIED">❔ Chưa nhận dạng (Cần gán tên)</option>
+                            <option value="UNKNOWN_FACE">🚨 Người lạ (Thấy mặt chưa lưu)</option>
+                        </select>
+                    </div>
+
+                    <!-- 6. Từ khóa ghi chú -->
+                    <div class="relative md:col-span-1 lg:col-span-1">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-xs">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </div>
+                        <input type="text" id="pfilter-keyword" placeholder="Tìm theo mô tả / ghi chú..."
+                            onkeydown="if(event.key==='Enter') fetchPersonHistoryLogs(1)"
+                            class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-9 pr-3 py-2.5 text-xs sm:text-sm focus:outline-none focus:border-amber-500 text-slate-200 placeholder-slate-500">
+                    </div>
+
+                    <!-- 7. Nút Tìm kiếm & Đặt lại -->
+                    <div class="flex items-center space-x-2">
+                        <button onclick="fetchPersonHistoryLogs(1)"
+                            class="flex-1 px-3 py-2.5 bg-amber-600 hover:bg-amber-500 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold rounded-xl flex items-center justify-center space-x-1.5 shadow-lg shadow-amber-600/25 transition-all">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <span>Tìm kiếm</span>
+                        </button>
+                        <button onclick="resetPersonHistoryFilters()"
+                            class="px-3 py-2.5 bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-slate-300 hover:text-white border border-slate-700 text-xs sm:text-sm font-semibold rounded-xl flex items-center justify-center space-x-1.5 transition-all">
+                            <i class="fa-solid fa-rotate-left"></i>
+                            <span class="hidden sm:inline">Đặt lại</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quick Date Presets & Export Excel -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 mt-3 border-t border-slate-800/80 text-xs">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] text-slate-400 font-medium mr-1 flex items-center gap-1">
+                            <i class="fa-solid fa-bolt text-amber-400 text-[10px]"></i> Chọn nhanh ngày:
+                        </span>
+                        <button type="button" onclick="setPersonHistoryDatePreset('today')" class="px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/80 text-[11px] font-medium transition-all">Hôm nay</button>
+                        <button type="button" onclick="setPersonHistoryDatePreset('yesterday')" class="px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/80 text-[11px] font-medium transition-all">Hôm qua</button>
+                        <button type="button" onclick="setPersonHistoryDatePreset('7days')" class="px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/80 text-[11px] font-medium transition-all">7 ngày qua</button>
+                        <button type="button" onclick="setPersonHistoryDatePreset('this_month')" class="px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/80 text-[11px] font-medium transition-all">Tháng này</button>
+                        <button type="button" onclick="setPersonHistoryDatePreset('clear')" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-800 text-[11px] font-medium transition-all"><i class="fa-solid fa-trash-can text-[10px] mr-1"></i>Xóa ngày</button>
+                    </div>
+                    <button type="button" id="btn-export-person-excel" onclick="exportPersonLogsExcel()"
+                        class="px-3.5 py-1.5 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-sm active:scale-[0.98]"
+                        title="Xuất danh sách lịch sử phát hiện người ra file Excel (.xlsx)">
+                        <i class="fa-solid fa-file-excel text-sm"></i>
+                        <span>Xuất Excel</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Person History Table -->
+            <div class="glass-panel rounded-2xl overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs sm:text-sm">
+                        <thead class="text-[10px] sm:text-xs uppercase bg-slate-900/80 text-slate-400 border-b border-slate-800">
+                            <tr id="person-history-thead-row">
+                                <th class="p-3 sm:p-4 w-10 text-center">
+                                    <input type="checkbox" id="person-check-all" onchange="toggleSelectAllPersonLogs(this.checked)"
+                                        class="w-4 h-4 rounded border-slate-700 bg-slate-900 text-amber-600 focus:ring-amber-500 cursor-pointer">
+                                </th>
+                                <th class="p-3 sm:p-4 whitespace-nowrap">ID</th>
+                                <th class="p-3 sm:p-4 whitespace-nowrap">Thời gian</th>
+                                <th class="p-3 sm:p-4 whitespace-nowrap">Camera / Vùng</th>
+                                <th class="p-3 sm:p-4 whitespace-nowrap">Hướng Di Chuyển</th>
+                                <th class="p-3 sm:p-4 whitespace-nowrap">Danh Tính</th>
+                                <th class="p-3 sm:p-4 whitespace-nowrap">Số Người</th>
+                                <th class="p-3 sm:p-4 whitespace-nowrap">Độ Tin Cậy</th>
+                                <th class="p-3 sm:p-4 whitespace-nowrap">Ảnh Cắt & Toàn Cảnh</th>
+                                <th class="p-3 sm:p-4 whitespace-nowrap">Ghi Chú</th>
+                                <th class="p-3 sm:p-4 text-right whitespace-nowrap">Thao Tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="person-history-table-body" class="divide-y divide-slate-800/80">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Person Pagination -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm text-slate-400">
+                <span id="person-pagination-info" class="text-center sm:text-left">Hiển thị 0 bản ghi</span>
+                <div class="flex flex-wrap items-center justify-center gap-1.5" id="person-pagination-btns"></div>
             </div>
         </div>
 
@@ -973,7 +1264,17 @@
                     <h2 class="text-lg sm:text-xl font-bold text-white">Quản Lý Phân Loại & Luồng Camera</h2>
                     <p class="text-xs text-slate-400 mt-0.5">Phân loại theo Vùng (Trường lái, Kho bãi), Chức năng (Đọc biển số, Quan sát) & Gán Nhóm Hành Động Webhook</p>
                 </div>
-                <div class="flex items-center space-x-2 w-full sm:w-auto">
+                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <button onclick="openPersonSchedulesModal()"
+                        class="flex-1 sm:flex-none px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 font-semibold text-xs sm:text-sm rounded-xl shadow flex items-center justify-center space-x-2 transition-all">
+                        <i class="fa-solid fa-calendar-days"></i>
+                        <span>Lịch Sự Kiện (Người)</span>
+                    </button>
+                    <button onclick="openKnownPersonsModal()"
+                        class="flex-1 sm:flex-none px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 font-semibold text-xs sm:text-sm rounded-xl shadow flex items-center justify-center space-x-2 transition-all">
+                        <i class="fa-solid fa-id-card"></i>
+                        <span>Danh Bạ Khuôn Mặt</span>
+                    </button>
                     <button onclick="openActionGroupsModal()"
                         class="flex-1 sm:flex-none px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 font-semibold text-xs sm:text-sm rounded-xl shadow flex items-center justify-center space-x-2 transition-all">
                         <i class="fa-solid fa-diagram-project"></i>
@@ -1395,7 +1696,7 @@
     <!-- ========================================== -->
 
     <!-- Action Groups Modal (Quản Lý Nhóm Hành Động Webhook) -->
-    <div id="action-groups-modal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div id="action-groups-modal" class="fixed inset-0 z-[56] hidden bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
         <div class="glass-panel w-full max-w-[96vw] 2xl:max-w-7xl rounded-2xl p-5 sm:p-7 relative border border-slate-700/80 shadow-2xl my-auto max-h-[94vh] flex flex-col">
             <!-- Modal Header -->
             <div class="flex justify-between items-center pb-4 border-b border-slate-800">
@@ -1571,6 +1872,410 @@
         </div>
     </div>
 
+    <!-- Person Monitoring Event Types & Schedules Modal (Admin Only) -->
+    <div id="person-schedules-modal" class="fixed inset-0 z-[56] hidden bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="glass-panel max-w-5xl w-full rounded-2xl p-4 sm:p-6 relative border border-slate-700 shadow-2xl my-auto max-h-[94vh] flex flex-col">
+            <div class="flex justify-between items-center pb-3 border-b border-slate-800">
+                <div class="flex items-center space-x-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center">
+                        <i class="fa-solid fa-calendar-check"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-white">Quản Lý Loại Sự Kiện & Lịch Giám Sát Người</h3>
+                        <p class="text-[11px] text-slate-400">Camera gán Loại Sự Kiện chỉ quét nhận diện trong khung ngày giờ đang bật; ngoài giờ sẽ tạm dừng (chỉ xem live). Không gán = quét 24/7.</p>
+                    </div>
+                </div>
+                <button onclick="closePersonSchedulesModal()" class="text-slate-400 hover:text-white text-xl p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Modal Subtabs -->
+            <div class="flex items-center space-x-2 py-3 border-b border-slate-800/80">
+                <button type="button" id="ps-tab-events" onclick="switchPersonScheduleTab('events')"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-600 text-white shadow flex items-center space-x-1.5 transition-all">
+                    <i class="fa-solid fa-clock"></i>
+                    <span>Danh Sách Sự Kiện (Ngày Giờ)</span>
+                </button>
+                <button type="button" id="ps-tab-types" onclick="switchPersonScheduleTab('types')"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-slate-400 hover:text-white border border-slate-700 flex items-center space-x-1.5 transition-all">
+                    <i class="fa-solid fa-tags"></i>
+                    <span>Loại Sự Kiện</span>
+                </button>
+            </div>
+
+            <div class="overflow-y-auto flex-1 pt-3 space-y-4 pr-1">
+                <!-- TAB 1: DANH SÁCH SỰ KIỆN -->
+                <div id="ps-panel-events" class="space-y-4">
+                    <form id="ps-event-form" onsubmit="handlePersonEventSubmit(event)" class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3">
+                        <input type="hidden" id="ps-ev-id" value="">
+                        <div class="flex items-center justify-between">
+                            <span id="ps-ev-form-title" class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-plus-circle"></i> Thêm Sự Kiện Giám Sát Mới
+                            </span>
+                            <button type="button" id="ps-ev-cancel-edit" onclick="resetPersonEventForm()" class="hidden text-[11px] text-slate-400 hover:text-white">
+                                <i class="fa-solid fa-rotate-left mr-1"></i>Hủy sửa
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Loại Sự Kiện <span class="text-rose-400">*</span></label>
+                                <select id="ps-ev-type-id" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-amber-500">
+                                    <option value="">-- Chọn loại sự kiện --</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Tên Sự Kiện <span class="text-rose-400">*</span></label>
+                                <input type="text" id="ps-ev-title" required placeholder="VD: Kỳ thi sát hạch đợt 12/2026 - Ca sáng"
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-amber-500">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-cyan-300 mb-1">Từ Ngày Tháng Năm Giờ:Phút <span class="text-rose-400">*</span></label>
+                                <input type="datetime-local" id="ps-ev-start" required
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 [color-scheme:dark] focus:border-cyan-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-blue-300 mb-1">Đến Ngày Tháng Năm Giờ:Phút <span class="text-rose-400">*</span></label>
+                                <input type="datetime-local" id="ps-ev-end" required
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 [color-scheme:dark] focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Trạng Thái:</label>
+                                <select id="ps-ev-active" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-amber-500">
+                                    <option value="true">✅ Kích hoạt (Quét theo lịch)</option>
+                                    <option value="false">⏸️ Tạm tắt</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Tóm Tắt (Summary):</label>
+                                <textarea id="ps-ev-summary" rows="2" placeholder="Tóm tắt nội dung / phạm vi giám sát sự kiện..."
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-amber-500"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Ghi Chú (Note):</label>
+                                <textarea id="ps-ev-note" rows="2" placeholder="Ghi chú nội bộ thêm (nếu có)..."
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-amber-500"></textarea>
+                            </div>
+                        </div>
+                        <div class="flex justify-end">
+                            <button type="submit" id="ps-ev-submit-btn"
+                                class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl shadow flex items-center space-x-1.5 transition-all">
+                                <i class="fa-solid fa-floppy-disk"></i>
+                                <span>Lưu Sự Kiện</span>
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Filter & Table Events -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="ps-filter-type" onchange="loadPersonMonitoringEvents()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200">
+                            <option value="">-- Tất cả Loại Sự Kiện --</option>
+                        </select>
+                        <select id="ps-filter-status" onchange="loadPersonMonitoringEvents()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200">
+                            <option value="all">-- Tất cả Trạng Thái --</option>
+                            <option value="active">🟢 Đang diễn ra</option>
+                            <option value="upcoming">🔵 Sắp diễn ra</option>
+                            <option value="expired">⚪ Đã kết thúc</option>
+                            <option value="disabled">⏸️ Đã tắt</option>
+                        </select>
+                        <input type="text" id="ps-filter-search" oninput="loadPersonMonitoringEvents()" placeholder="Tìm tên / summary sự kiện..."
+                            class="flex-1 min-w-[180px] bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200">
+                    </div>
+
+                    <div class="overflow-x-auto rounded-xl border border-slate-800">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[10px] border-b border-slate-800">
+                                <tr>
+                                    <th class="p-3">Loại Sự Kiện</th>
+                                    <th class="p-3">Tên & Tóm Tắt (Summary)</th>
+                                    <th class="p-3 whitespace-nowrap">Khung Giờ Giám Sát</th>
+                                    <th class="p-3 whitespace-nowrap">Trạng Thái</th>
+                                    <th class="p-3 text-right whitespace-nowrap">Thao Tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ps-events-table-body" class="divide-y divide-slate-800/80">
+                                <tr><td colspan="5" class="p-6 text-center text-slate-500">Đang tải danh sách sự kiện...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- TAB 2: LOẠI SỰ KIỆN -->
+                <div id="ps-panel-types" class="hidden space-y-4">
+                    <form id="ps-type-form" onsubmit="handlePersonEventTypeSubmit(event)" class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3">
+                        <input type="hidden" id="ps-type-id" value="">
+                        <div class="flex items-center justify-between">
+                            <span id="ps-type-form-title" class="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-tag"></i> Thêm Loại Sự Kiện Mới
+                            </span>
+                            <button type="button" id="ps-type-cancel-edit" onclick="resetPersonEventTypeForm()" class="hidden text-[11px] text-slate-400 hover:text-white">
+                                <i class="fa-solid fa-rotate-left mr-1"></i>Hủy sửa
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Tên Loại Sự Kiện <span class="text-rose-400">*</span></label>
+                                <input type="text" id="ps-type-name" required placeholder="VD: Thi sát hạch, Trực đêm kho..."
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-cyan-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Mã Code (Tự sinh nếu trống)</label>
+                                <input type="text" id="ps-type-code" placeholder="VD: THI_SAT_HACH"
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono uppercase text-cyan-300 focus:border-cyan-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Màu Badge</label>
+                                <select id="ps-type-color" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-cyan-500">
+                                    <option value="amber">🟠 Vàng cam (Amber)</option>
+                                    <option value="cyan">🔵 Xanh ngọc (Cyan)</option>
+                                    <option value="emerald">🟢 Xanh lá (Emerald)</option>
+                                    <option value="rose">🔴 Đỏ (Rose)</option>
+                                    <option value="purple">🟣 Tím (Purple)</option>
+                                    <option value="blue">🔷 Xanh dương (Blue)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Mô tả ngắn</label>
+                                <input type="text" id="ps-type-desc" placeholder="Mô tả mục đích sử dụng loại sự kiện..."
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Trạng Thái</label>
+                                <select id="ps-type-active" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200">
+                                    <option value="true">✅ Đang bật</option>
+                                    <option value="false">⏸️ Đã tắt</option>
+                                </select>
+                            </div>
+                            <div>
+                                <button type="submit" id="ps-type-submit-btn"
+                                    class="w-full px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-xl shadow flex items-center justify-center space-x-1.5 transition-all">
+                                    <i class="fa-solid fa-floppy-disk"></i>
+                                    <span>Lưu Loại Sự Kiện</span>
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <div class="overflow-x-auto rounded-xl border border-slate-800">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[10px] border-b border-slate-800">
+                                <tr>
+                                    <th class="p-3">Tên & Mã Code</th>
+                                    <th class="p-3">Mô tả</th>
+                                    <th class="p-3 whitespace-nowrap">Số Sự Kiện</th>
+                                    <th class="p-3 whitespace-nowrap">Camera Đang Gán</th>
+                                    <th class="p-3 whitespace-nowrap">Trạng Thái</th>
+                                    <th class="p-3 text-right whitespace-nowrap">Thao Tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ps-types-table-body" class="divide-y divide-slate-800/80">
+                                <tr><td colspan="6" class="p-6 text-center text-slate-500">Đang tải loại sự kiện...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Known Persons Directory & Face Training Modal -->
+    <div id="known-persons-modal" class="fixed inset-0 z-[56] hidden bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="glass-panel max-w-5xl w-full rounded-2xl p-4 sm:p-6 relative border border-slate-700 shadow-2xl my-auto max-h-[94vh] flex flex-col">
+            <div class="flex justify-between items-center pb-3 border-b border-slate-800">
+                <div class="flex items-center space-x-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+                        <i class="fa-solid fa-id-card"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-white">Danh Bạ Khuôn Mặt & Nhận Dạng Danh Tính</h3>
+                        <p class="text-[11px] text-slate-400">Hỗ trợ nhiều ảnh đa góc (bao gồm ảnh cắt góc cao từ camera) + tự học trang phục trong ca (12h)</p>
+                    </div>
+                </div>
+                <button onclick="closeKnownPersonsModal()" class="text-slate-400 hover:text-white text-xl p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="overflow-y-auto flex-1 pt-3 space-y-4 pr-1">
+                <form id="kp-form" onsubmit="handleKnownPersonSubmit(event)" class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3">
+                    <input type="hidden" id="kp-form-id" value="">
+                    <div class="flex items-center justify-between">
+                        <span id="kp-form-title" class="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-user-plus"></i> Thêm Hồ Sơ Nhân Sự Mới
+                        </span>
+                        <button type="button" id="kp-cancel-edit" onclick="resetKnownPersonForm()" class="hidden text-[11px] text-slate-400 hover:text-white">
+                            <i class="fa-solid fa-rotate-left mr-1"></i>Hủy sửa
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Họ Tên (Dùng để ghi log & đọc giọng nói) <span class="text-rose-400">*</span></label>
+                            <input type="text" id="kp-fullname" required placeholder="VD: Nguyễn Văn An"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Mã Số / Mã NV</label>
+                            <input type="text" id="kp-code" placeholder="VD: NV001"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-cyan-300">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Phân Nhóm</label>
+                            <select id="kp-group" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200">
+                                <option value="STAFF">👤 Nhân sự nội bộ</option>
+                                <option value="VIP">⭐ Khách / Lãnh đạo (VIP)</option>
+                                <option value="WARNING">⚠️ Cảnh báo chú ý</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Phòng Ban / Đơn Vị</label>
+                            <input type="text" id="kp-dept" placeholder="VD: Phòng Đào Tạo"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1 flex items-center justify-between">
+                                <span>Câu Đọc Giọng Nói Riêng (Để trống = đọc chuẩn theo tên & cửa):</span>
+                                <button type="button" onclick="previewKnownPersonVoice()" class="text-[10px] text-cyan-400 hover:text-cyan-300">
+                                    <i class="fa-solid fa-volume-high mr-1"></i>Nghe thử
+                                </button>
+                            </label>
+                            <input type="text" id="kp-voice" placeholder="VD: Xin chào anh Nguyễn Văn An"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                        <div class="sm:col-span-2">
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Ảnh Khuôn Mặt Mẫu (Có thể chọn nhiều ảnh):</label>
+                            <input type="file" id="kp-face-files" accept="image/*" multiple
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-300 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:bg-emerald-600/20 file:text-emerald-300">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Trạng Thái</label>
+                            <select id="kp-active" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200">
+                                <option value="true">✅ Đang bật nhận diện</option>
+                                <option value="false">⏸️ Tạm tắt</option>
+                            </select>
+                        </div>
+                        <div>
+                            <button type="submit" id="kp-submit-btn"
+                                class="w-full px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow flex items-center justify-center space-x-1.5 transition-all">
+                                <i class="fa-solid fa-floppy-disk"></i>
+                                <span>Lưu & Nạp Mẫu</span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="text" id="kp-filter-search" oninput="loadKnownPersonsList()" placeholder="Tìm theo họ tên, mã số, phòng ban..."
+                        class="flex-1 min-w-[200px] bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200">
+                    <select id="kp-filter-group" onchange="loadKnownPersonsList()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200">
+                        <option value="">-- Tất cả nhóm --</option>
+                        <option value="STAFF">👤 Nội bộ</option>
+                        <option value="VIP">⭐ VIP</option>
+                        <option value="WARNING">⚠️ Cảnh báo</option>
+                    </select>
+                </div>
+
+                <div id="kp-list-container" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="col-span-full p-6 text-center text-slate-500 text-xs">Đang tải danh bạ khuôn mặt...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Gán Tên & Train Bổ Sung Từ Ảnh Không Nhận Dạng -->
+    <div id="train-person-modal" class="fixed inset-0 z-[56] hidden bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="glass-panel max-w-2xl w-full rounded-2xl p-4 sm:p-6 relative border border-slate-700 shadow-2xl my-auto max-h-[92vh] flex flex-col">
+            <div class="flex justify-between items-center pb-3 border-b border-slate-800">
+                <div class="flex items-center space-x-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 flex items-center justify-center">
+                        <i class="fa-solid fa-user-check"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-white">Gán Tên & Ghi Nhớ (Train) Cho Lần Sau</h3>
+                        <p class="text-[11px] text-slate-400">Chọn người trong danh bạ hoặc gõ tên mới — hệ thống sẽ trích xuất khuôn mặt & nhớ trang phục trong ca</p>
+                    </div>
+                </div>
+                <button onclick="closeTrainPersonModal()" class="text-slate-400 hover:text-white text-xl p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="train-person-form" onsubmit="handleTrainFromLogsSubmit(event)" class="overflow-y-auto flex-1 pt-3 space-y-4 pr-1">
+                <div id="train-logs-preview" class="flex flex-wrap gap-2 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 max-h-28 overflow-y-auto"></div>
+
+                <div class="flex items-center space-x-2">
+                    <button type="button" id="train-mode-existing-btn" onclick="switchTrainMode('existing')"
+                        class="flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-cyan-600 text-white shadow transition-all">
+                        <i class="fa-solid fa-list-check mr-1"></i>Chọn Từ Danh Sách
+                    </button>
+                    <button type="button" id="train-mode-new-btn" onclick="switchTrainMode('new')"
+                        class="flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-slate-900 text-slate-400 border border-slate-700 hover:text-white transition-all">
+                        <i class="fa-solid fa-user-plus mr-1"></i>Gõ Tên Mới Trực Tiếp
+                    </button>
+                </div>
+
+                <!-- Chọn từ danh sách -->
+                <div id="train-panel-existing" class="space-y-2.5">
+                    <input type="text" id="train-search-person" oninput="renderTrainPersonSelectList()" placeholder="Gõ tên hoặc mã để lọc nhanh trong danh bạ..."
+                        class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-cyan-500">
+                    <input type="hidden" id="train-selected-person-id" value="">
+                    <div id="train-person-select-list" class="max-h-48 overflow-y-auto space-y-1.5 p-2 rounded-xl bg-slate-950/70 border border-slate-800"></div>
+                </div>
+
+                <!-- Gõ tên mới trực tiếp -->
+                <div id="train-panel-new" class="hidden space-y-3 p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Họ Tên Người Mới <span class="text-rose-400">*</span></label>
+                            <input type="text" id="train-new-name" placeholder="VD: Trần Minh Tuấn"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Mã Số (Tùy chọn)</label>
+                            <input type="text" id="train-new-code" placeholder="VD: NV012"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-cyan-300">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Phòng Ban / Nhóm</label>
+                            <input type="text" id="train-new-dept" placeholder="VD: Bảo vệ / Kho"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Câu Đọc Tùy Chỉnh (Nếu muốn)</label>
+                            <input type="text" id="train-new-voice" placeholder="Để trống = đọc chuẩn theo tên"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200">
+                        </div>
+                    </div>
+                </div>
+
+                <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                    <input type="checkbox" id="train-update-logs" checked class="w-4 h-4 rounded border-slate-600 bg-slate-900 text-cyan-500">
+                    <span>Cập nhật luôn tên người này vào các dòng sự kiện lịch sử đang chọn</span>
+                </label>
+
+                <div class="flex justify-end space-x-2 pt-2 border-t border-slate-800">
+                    <button type="button" onclick="closeTrainPersonModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Hủy</button>
+                    <button type="submit" id="train-submit-btn"
+                        class="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white text-xs font-bold shadow-lg flex items-center space-x-1.5">
+                        <i class="fa-solid fa-brain"></i>
+                        <span>Ghi Nhớ & Train Ngay</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- User Management Modal (Admin Only - With Camera Permission Checklist) -->
     <div id="users-modal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div class="glass-panel max-w-3xl w-full rounded-2xl p-4 sm:p-6 relative border border-slate-700 shadow-2xl my-auto max-h-[95vh] flex flex-col">
@@ -1723,13 +2428,103 @@
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-300 mb-1">Phân Loại Chức Năng:</label>
-                        <select id="cam-form-function" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm focus:border-blue-500 text-slate-200">
-                            <option value="ANPR">📸 CAMERA Đọc Biển Số (Chạy AI)</option>
-                            <option value="SURVEILLANCE">👁️ CAMERA Quan Sát (Chỉ xem)</option>
+                        <select id="cam-form-function" onchange="onCameraFunctionChange()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm focus:border-blue-500 text-slate-200">
+                            <option value="ANPR">📸 Đọc Biển Số Xe (ANPR)</option>
+                            <option value="PERSON_DETECTION">🚶 Nhận Diện Người (Có xét đi vào / đi ra)</option>
+                            <option value="PERSON_PRESENCE">🧍 Chỉ Phát Hiện Người (Không xét đi vào / đi ra)</option>
+                            <option value="ANPR_AND_PERSON">📸+🚶 Đọc Biển Số & Nhận Diện Người</option>
+                            <option value="SURVEILLANCE">👁️ Quan Sát (Chỉ xem, tắt AI)</option>
                         </select>
                     </div>
                 </div>
 
+                <!-- KHỐI CẤU HÌNH NHẬN DIỆN NGƯỜI & LỊCH SỰ KIỆN GIÁM SÁT -->
+                <div id="cam-form-person-section" class="hidden p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-person-walking-arrow-right text-amber-400"></i>
+                            <span id="cam-form-person-title">Cấu Hình Nhận Diện Người & Lịch Sự Kiện</span>
+                        </span>
+                        <span class="text-[10px] text-amber-200/80 font-mono">Lưu bảng person_logs riêng</span>
+                    </div>
+                    <div id="cam-form-person-direction-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Hướng bước ĐI VÀO cửa trên khung hình:</label>
+                            <select id="cam-form-person-in-dir" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:border-amber-500 text-slate-200">
+                                <option value="TOP_TO_BOTTOM">⬇️ Trên xuống Dưới là ĐI VÀO (Dưới lên = Đi ra)</option>
+                                <option value="BOTTOM_TO_TOP">⬆️ Dưới lên Trên là ĐI VÀO (Trên xuống = Đi ra)</option>
+                                <option value="LEFT_TO_RIGHT">➡️ Trái sang Phải là ĐI VÀO (Phải sang Trái = Đi ra)</option>
+                                <option value="RIGHT_TO_LEFT">⬅️ Phải sang Trái là ĐI VÀO (Trái sang Phải = Đi ra)</option>
+                                <option value="ROI_ENTER_EXIT">🎯 Theo biên Vùng ROI (Ngoài vào ROI = Vào, Trong ra = Ra)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Chiều di chuyển cần ghi nhận:</label>
+                            <select id="cam-form-person-dir-filter" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:border-amber-500 text-slate-200">
+                                <option value="BOTH">🔄 Ghi nhận cả Đi Vào & Đi Ra (Kèm đứng trong vùng)</option>
+                                <option value="IN_ONLY">↙️ Chỉ ghi nhận khi có người ĐI VÀO cửa</option>
+                                <option value="OUT_ONLY">↗️ Chỉ ghi nhận khi có người ĐI RA cửa</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Thời gian nghỉ chống báo lặp (Cooldown giây):</label>
+                            <input type="number" id="cam-form-person-cooldown" min="1" max="3600" value="15"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-mono text-amber-300 focus:border-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Cảnh báo âm thanh & Thông báo App:</label>
+                            <select id="cam-form-person-alert" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-200 focus:border-amber-500">
+                                <option value="true">🔔 Bật cảnh báo khi phát hiện người</option>
+                                <option value="false">🔕 Tắt âm thanh / thông báo đẩy</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-id-card"></i>
+                                <span>Nhận Dạng Danh Tính & Đọc Tên Tự Động (Face ID + Re-ID):</span>
+                            </label>
+                            <button type="button" onclick="openKnownPersonsModal()" class="text-[10px] px-2 py-0.5 rounded bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 font-semibold">
+                                <i class="fa-solid fa-users mr-1"></i>Danh bạ khuôn mặt
+                            </button>
+                        </div>
+                        <select id="cam-form-person-identify" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-200 focus:border-emerald-500">
+                            <option value="false">🔕 Tắt (Chỉ phát hiện người, không nhận dạng danh tính & không đọc tên)</option>
+                            <option value="true">🪪 Bật (Ghi nhận tên người & tự động đọc giọng nói Tiếng Việt)</option>
+                        </select>
+                    </div>
+
+                    <!-- Checklist Gán Nhiều Loại Sự Kiện Giám Sát -->
+                    <div class="pt-1 border-t border-amber-500/20 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="text-[11px] font-bold text-cyan-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-calendar-days"></i>
+                                <span>Loại Sự Kiện Giám Sát (Chọn nhiều — bỏ trống = Quét 24/7):</span>
+                            </label>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="clearCameraPersonEventTypeChecks()" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">
+                                    Bỏ chọn (24/7)
+                                </button>
+                                <button type="button" onclick="openPersonSchedulesModal()" class="text-[10px] px-2 py-0.5 rounded bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/30 font-semibold">
+                                    <i class="fa-solid fa-gear mr-1"></i>Quản lý lịch
+                                </button>
+                            </div>
+                        </div>
+                        <div id="cam-form-person-event-types-checklist" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto p-2 rounded-xl bg-slate-950/70 border border-slate-800">
+                            <div class="text-[11px] text-slate-500 italic col-span-full">Đang tải danh sách loại sự kiện...</div>
+                        </div>
+                        <p class="text-[10px] text-amber-200/80 italic">
+                            *Lưu ý: Nếu có chọn Loại Sự Kiện nhưng chưa có sự kiện nào đang diễn ra, camera sẽ <b>tạm dừng quét</b> (chỉ hiển thị xem trực tiếp).*
+                        </p>
+                    </div>
+                </div>
+
+                <!-- KHỐI CẤU HÌNH ĐỌC BIỂN SỐ & WEBHOOK XE -->
+                <div id="cam-form-anpr-section" class="space-y-3.5">
                 <div>
                     <label class="block text-xs font-semibold text-slate-300 mb-1">
                         <i class="fa-solid fa-arrows-split-up-and-left text-sky-400 mr-1"></i>Mô Hình Cổng & Chiều Xe Chạy:
@@ -1798,6 +2593,7 @@
                         *Chỉ những hành động được đánh dấu mới kích hoạt gửi Webhook. Bỏ chọn để tắt gửi Webhook cho hành động đó.*
                     </div>
                 </div>
+                </div>
 
                 <div>
                     <label class="block text-xs font-semibold text-slate-300 mb-1">Đường Dẫn RTSP hoặc Số hiệu Webcam:</label>
@@ -1847,7 +2643,7 @@
                     <div>
                         <div class="text-xs font-bold text-slate-100 flex items-center gap-1.5">
                             <i class="fa-solid fa-draw-polygon text-cyan-400"></i>
-                            <span>Vùng Nhận Diện Biển Số (ROI):</span>
+                            <span>Vùng Nhận Diện ROI (Biển Số Xe / Ngưỡng Cửa Người Qua):</span>
                         </div>
                         <div id="cam-form-roi-status" class="text-[11px] text-slate-400 mt-0.5">Chưa khoanh vùng (Nhận diện toàn khung hình)</div>
                     </div>
@@ -3087,6 +3883,10 @@
                         await loadActionGroupsList();
                     } catch (err) { console.error(err); }
                     try {
+                        loadPersonEventTypesList();
+                        loadPersonMonitoringEventsDropdown();
+                    } catch (err) { console.error(err); }
+                    try {
                         await loadCameras();
                     } catch (err) { console.error(err); }
                     try {
@@ -3161,6 +3961,7 @@
             const canManageWebhook = (role === 'admin' || role === 'quan_ly');
 
             document.querySelectorAll('.role-admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin));
+            document.querySelectorAll('.role-manager-admin-only').forEach(el => el.classList.toggle('hidden', !(role === 'admin' || role === 'quan_ly')));
             if (isAdmin && typeof updateTrashBadge === 'function') {
                 updateTrashBadge();
             }
@@ -3176,6 +3977,10 @@
             if (tabHistory) tabHistory.classList.toggle('hidden', isViewer);
             const mobTabHistory = document.getElementById('mob-tab-history');
             if (mobTabHistory) mobTabHistory.classList.toggle('hidden', isViewer);
+            const tabPersonHistory = document.getElementById('tab-person-history');
+            if (tabPersonHistory) tabPersonHistory.classList.toggle('hidden', isViewer);
+            const mobTabPersonHistory = document.getElementById('mob-tab-person-history');
+            if (mobTabPersonHistory) mobTabPersonHistory.classList.toggle('hidden', isViewer);
 
             const zoneFilterBar = document.getElementById('dashboard-zone-filter-bar');
             if (zoneFilterBar) zoneFilterBar.classList.toggle('hidden', isViewer);
@@ -3190,7 +3995,7 @@
             const btnWebhookSync = document.getElementById('btn-webhook-sync');
             if (btnWebhookSync) btnWebhookSync.classList.toggle('hidden', !canManageWebhook);
 
-            if ((!isAdmin && (currentTab === 'cameras' || currentTab === 'settings')) || (isViewer && currentTab === 'history')) {
+            if ((!isAdmin && (currentTab === 'cameras' || currentTab === 'settings')) || (isViewer && (currentTab === 'history' || currentTab === 'person-history'))) {
                 switchTab('dashboard');
             }
         }
@@ -3251,7 +4056,7 @@
             const isViewer = (role === 'quan_sat');
 
             // Chặn truy cập trái phép tab
-            if ((!isAdmin && (tabId === 'cameras' || tabId === 'settings')) || (isViewer && tabId === 'history')) {
+            if ((!isAdmin && (tabId === 'cameras' || tabId === 'settings')) || (isViewer && (tabId === 'history' || tabId === 'person-history'))) {
                 if (typeof showToast === 'function') {
                     showToast("Bạn không có quyền truy cập mục này!", "warning");
                 }
@@ -3259,7 +4064,7 @@
             }
             currentTab = tabId;
 
-            ['dashboard', 'playback', 'history', 'cameras', 'settings'].forEach(t => {
+            ['dashboard', 'playback', 'history', 'person-history', 'cameras', 'settings'].forEach(t => {
                 const page = document.getElementById(`page-${t}`);
                 const btn = document.getElementById(`tab-${t}`);
                 const mobBtn = document.getElementById(`mob-tab-${t}`);
@@ -3304,6 +4109,10 @@
                 loadSearchShortcuts();
                 fetchHistoryLogs(1);
                 updateTrashBadge();
+            }
+            if (tabId === 'person-history') {
+                fetchPersonHistoryLogs(1);
+                updatePersonTrashBadge();
             }
             if (tabId === 'settings') {
                 loadSettingsValues();
@@ -3368,6 +4177,40 @@
             }
         }
 
+        function renderCameraFunctionBadge(func) {
+            const f = (func || 'ANPR').toUpperCase();
+            if (f === 'SURVEILLANCE') {
+                return `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30 whitespace-nowrap">👁️ Quan Sát</span>`;
+            }
+            if (f === 'PERSON_DETECTION') {
+                return `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 whitespace-nowrap">🚶 Người (Ra/Vào)</span>`;
+            }
+            if (f === 'PERSON_PRESENCE') {
+                return `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-orange-500/20 text-orange-300 border border-orange-500/30 whitespace-nowrap">🧍 Phát Hiện Người</span>`;
+            }
+            if (f === 'ANPR_AND_PERSON') {
+                return `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 whitespace-nowrap">📸+🚶 Biển Số & Người</span>`;
+            }
+            return `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">📸 Đọc Biển Số</span>`;
+        }
+
+        function renderCameraScheduleLabel(cam) {
+            const ets = cam.person_event_types || [];
+            if (!ets.length) {
+                return `<span class="text-emerald-300 font-medium">24/7 (Toàn thời gian)</span>`;
+            }
+            return ets.map(et => `<span class="inline-block px-1.5 py-0.5 mr-1 mb-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">${et.name}</span>`).join('');
+        }
+
+        function getPersonInDirectionLabel(mode) {
+            const m = (mode || 'TOP_TO_BOTTOM').toUpperCase();
+            if (m === 'BOTTOM_TO_TOP') return '⬆️ Dưới → Trên';
+            if (m === 'LEFT_TO_RIGHT') return '➡️ Trái → Phải';
+            if (m === 'RIGHT_TO_LEFT') return '⬅️ Phải → Trái';
+            if (m === 'ROI_ENTER_EXIT') return '🎯 Biên ROI';
+            return '⬇️ Trên → Dưới';
+        }
+
         function renderCameraGrid() {
             stopAllGridStreams();
             const grid = document.getElementById('camera-grid');
@@ -3391,11 +4234,11 @@
             }
 
             grid.innerHTML = filtered.map(cam => {
-                const funcBadge = cam.camera_function === 'SURVEILLANCE'
-                    ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">👁️ Quan Sát</span>`
-                    : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">📸 Đọc Biển Số</span>`;
-
-                const dirBadge = getTrafficDirectionBadge(cam.traffic_direction);
+                const funcBadge = renderCameraFunctionBadge(cam.camera_function);
+                const camFn = (cam.camera_function || 'ANPR').toUpperCase();
+                const isPersonOnly = (camFn === 'PERSON_DETECTION' || camFn === 'PERSON_PRESENCE');
+                const isPresenceOnly = (camFn === 'PERSON_PRESENCE');
+                const dirBadge = isPersonOnly ? '' : getTrafficDirectionBadge(cam.traffic_direction);
 
                 const recBadge = cam.is_recording
                     ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30 animate-pulse flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>REC</span>`
@@ -3435,12 +4278,20 @@
                             </div>
                         </div>
                         <div class="p-2.5 bg-slate-900/60 border-t border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between">
-                            ${!isViewer ? `
+                            ${!isViewer ? (isPersonOnly ? `
+                                <div class="truncate space-y-0.5 max-w-[65%]">
+                                    ${isPresenceOnly
+                                        ? `<div class="truncate"><i class="fa-solid fa-person text-orange-400 mr-1 text-[10px]"></i>Chế độ: <span class="text-slate-300 font-medium">Chỉ phát hiện (không xét ra/vào)</span></div>`
+                                        : `<div class="truncate"><i class="fa-solid fa-person-walking-arrow-right text-amber-400 mr-1 text-[10px]"></i>Vào cửa: <span class="text-slate-300 font-medium">${getPersonInDirectionLabel(cam.person_in_direction)}</span></div>`
+                                    }
+                                    <div class="truncate"><i class="fa-solid fa-calendar-days text-cyan-400 mr-1 text-[10px]"></i>Lịch: ${renderCameraScheduleLabel(cam)} ${cam.person_identify_enabled ? '<span class="ml-1 px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold">🪪 Face ID</span>' : ''} <span class="text-slate-500">(${cam.person_cooldown_seconds ?? 15}s)</span></div>
+                                </div>
+                            ` : `
                                 <div class="truncate space-y-0.5 max-w-[65%]">
                                     <div class="truncate"><i class="fa-solid fa-arrow-right-to-bracket text-emerald-400 mr-1 text-[10px]"></i>Trước: <span class="text-slate-300 font-medium">${cam.action_group_front_name || cam.action_group_name || 'Không'}</span></div>
                                     <div class="truncate"><i class="fa-solid fa-arrow-right-from-bracket text-amber-400 mr-1 text-[10px]"></i>Sau: <span class="text-slate-300 font-medium">${cam.action_group_rear_name || cam.action_group_name || 'Không'}</span></div>
                                 </div>
-                            ` : `
+                            `) : `
                                 <div class="flex items-center space-x-1.5 text-slate-400">
                                     <i class="fa-solid fa-video text-blue-400"></i>
                                     <span class="font-medium text-slate-300">Live Camera</span>
@@ -3495,8 +4346,14 @@
                         ${cam.camera_code ? `<div class="text-[11px] font-mono text-cyan-400 flex items-center gap-1 mt-0.5" title="Mã đồng bộ Webhook API: ${cam.camera_code}"><i class="fa-solid fa-code text-[9px] text-cyan-500"></i>${cam.camera_code}</div>` : '<div class="text-[10px] text-slate-500 italic mt-0.5">Chưa đặt mã API</div>'}
                     </td>
                     <td class="p-3 sm:p-4"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${cam.zone_code === 'KHO_BAI' ? 'bg-amber-500/20 text-amber-300' : 'bg-cyan-500/20 text-cyan-300'}">${cam.zone_name || cam.zone_code}</span></td>
-                    <td class="p-3 sm:p-4"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${cam.camera_function === 'SURVEILLANCE' ? 'bg-purple-500/20 text-purple-300' : 'bg-emerald-500/20 text-emerald-300'}">${cam.camera_function === 'SURVEILLANCE' ? 'Quan Sát' : 'Đọc Biển Số'}</span></td>
-                    <td class="p-3 sm:p-4">${getTrafficDirectionBadge(cam.traffic_direction)}</td>
+                    <td class="p-3 sm:p-4">
+                        <div>${renderCameraFunctionBadge(cam.camera_function)}</div>
+                        ${['PERSON_DETECTION', 'PERSON_PRESENCE', 'ANPR_AND_PERSON'].includes((cam.camera_function || '').toUpperCase()) ? `
+                            <div class="mt-1 text-[10px] text-slate-400">Lịch: ${renderCameraScheduleLabel(cam)}</div>
+                            <div class="mt-0.5 text-[10px]">${cam.person_identify_enabled ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">🪪 Nhận diện danh tính & Đọc tên: BẬT</span>' : '<span class="text-slate-500">🔕 Danh tính: Tắt</span>'}</div>
+                        ` : ''}
+                    </td>
+                    <td class="p-3 sm:p-4">${['PERSON_DETECTION', 'PERSON_PRESENCE'].includes((cam.camera_function || '').toUpperCase()) ? '<span class="text-[10px] text-slate-500 italic">Không áp dụng</span>' : getTrafficDirectionBadge(cam.traffic_direction)}</td>
                     <td class="p-3 sm:p-4">
                         <button onclick="toggleCameraRecording(${cam.id})" class="px-2.5 py-1 rounded-full text-[10px] font-bold transition-all ${cam.is_recording ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30 hover:bg-rose-500/30 shadow-sm shadow-rose-500/20' : 'bg-slate-800 text-slate-400 border border-slate-700 hover:text-white'} flex items-center gap-1.5 cursor-pointer" title="Nhấn để Bật/Tắt lưu video cho camera này">
                             <span class="w-2 h-2 rounded-full ${cam.is_recording ? 'bg-rose-500 animate-pulse' : 'bg-slate-600'}"></span>
@@ -3941,11 +4798,13 @@
         }
 
         function populateCameraFilterDropdown() {
-            const select = document.getElementById('filter-camera');
-            if (!select) return;
-            select.innerHTML = `<option value="">-- Tất cả Camera --</option>` + camerasList.map(c => `
+            const optsHtml = `<option value="">-- Tất cả Camera --</option>` + camerasList.map(c => `
                 <option value="${c.id}">${c.camera_name} (${c.zone_name || c.zone_code})</option>
             `).join('');
+            const select = document.getElementById('filter-camera');
+            if (select) select.innerHTML = optsHtml;
+            const pSelect = document.getElementById('pfilter-camera');
+            if (pSelect) pSelect.innerHTML = optsHtml;
         }
 
         function populatePlaybackCameraDropdown() {
@@ -3958,6 +4817,26 @@
         }
 
         /* --- ADD / EDIT CAMERA MODAL --- */
+        function onCameraFunctionChange() {
+            const funcEl = document.getElementById('cam-form-function');
+            const fn = funcEl ? funcEl.value : 'ANPR';
+            const anprSec = document.getElementById('cam-form-anpr-section');
+            const personSec = document.getElementById('cam-form-person-section');
+            const personDirFields = document.getElementById('cam-form-person-direction-fields');
+            const personTitle = document.getElementById('cam-form-person-title');
+            const showAnpr = (fn === 'ANPR' || fn === 'ANPR_AND_PERSON');
+            const showPerson = (fn === 'PERSON_DETECTION' || fn === 'PERSON_PRESENCE' || fn === 'ANPR_AND_PERSON');
+            const showPersonDirs = (fn === 'PERSON_DETECTION' || fn === 'ANPR_AND_PERSON');
+            if (anprSec) anprSec.classList.toggle('hidden', !showAnpr);
+            if (personSec) personSec.classList.toggle('hidden', !showPerson);
+            if (personDirFields) personDirFields.classList.toggle('hidden', !showPersonDirs);
+            if (personTitle) {
+                personTitle.innerText = fn === 'PERSON_PRESENCE'
+                    ? 'Cấu Hình Chỉ Phát Hiện Người (Không xét đi vào / đi ra)'
+                    : 'Cấu Hình Nhận Diện Người & Hướng Qua Cửa (ROI)';
+            }
+        }
+
         async function openAddCameraModal() {
             document.getElementById('camera-modal-title').innerText = 'Thêm Camera Mới';
             document.getElementById('cam-form-id').value = '';
@@ -3973,6 +4852,12 @@
             const recEl = document.getElementById('cam-form-recording');
             if (recEl) recEl.value = 'false';
             if (document.getElementById('cam-form-traffic-direction')) document.getElementById('cam-form-traffic-direction').value = 'TWO_WAY';
+            if (document.getElementById('cam-form-person-in-dir')) document.getElementById('cam-form-person-in-dir').value = 'TOP_TO_BOTTOM';
+            if (document.getElementById('cam-form-person-dir-filter')) document.getElementById('cam-form-person-dir-filter').value = 'BOTH';
+            if (document.getElementById('cam-form-person-cooldown')) document.getElementById('cam-form-person-cooldown').value = '15';
+            if (document.getElementById('cam-form-person-alert')) document.getElementById('cam-form-person-alert').value = 'true';
+            if (document.getElementById('cam-form-person-identify')) document.getElementById('cam-form-person-identify').value = 'false';
+            onCameraFunctionChange();
 
             const roiCont = document.getElementById('cam-form-roi-container');
             if (roiCont) roiCont.classList.add('hidden');
@@ -3997,6 +4882,8 @@
             if (!actionGroupsList || actionGroupsList.length === 0) {
                 await loadActionGroupsList();
             }
+            await loadPersonEventTypesList();
+            renderCameraPersonEventTypeChecklist([]);
             populateActionGroupOptions(null, null);
             document.getElementById('camera-form-modal').classList.remove('hidden');
         }
@@ -4023,6 +4910,8 @@
             if (!actionGroupsList || actionGroupsList.length === 0) {
                 await loadActionGroupsList();
             }
+            await loadPersonEventTypesList();
+            renderCameraPersonEventTypeChecklist(cam.person_event_type_ids || []);
 
             document.getElementById('camera-modal-title').innerText = `Sửa Camera: ${cam.camera_name}`;
             document.getElementById('cam-form-id').value = cam.id;
@@ -4039,6 +4928,22 @@
             if (document.getElementById('cam-form-traffic-direction')) {
                 document.getElementById('cam-form-traffic-direction').value = cam.traffic_direction || 'TWO_WAY';
             }
+            if (document.getElementById('cam-form-person-in-dir')) {
+                document.getElementById('cam-form-person-in-dir').value = cam.person_in_direction || 'TOP_TO_BOTTOM';
+            }
+            if (document.getElementById('cam-form-person-dir-filter')) {
+                document.getElementById('cam-form-person-dir-filter').value = cam.person_direction_filter || 'BOTH';
+            }
+            if (document.getElementById('cam-form-person-cooldown')) {
+                document.getElementById('cam-form-person-cooldown').value = String(cam.person_cooldown_seconds ?? 15);
+            }
+            if (document.getElementById('cam-form-person-alert')) {
+                document.getElementById('cam-form-person-alert').value = (cam.person_alert_enabled === false) ? 'false' : 'true';
+            }
+            if (document.getElementById('cam-form-person-identify')) {
+                document.getElementById('cam-form-person-identify').value = cam.person_identify_enabled ? 'true' : 'false';
+            }
+            onCameraFunctionChange();
 
             const roiCont = document.getElementById('cam-form-roi-container');
             if (roiCont) {
@@ -4115,6 +5020,12 @@
                 action_group_rear_id: agRearVal ? parseInt(agRearVal, 10) : null,
                 action_group_id: agFrontVal ? parseInt(agFrontVal, 10) : (agRearVal ? parseInt(agRearVal, 10) : null),
                 webhook_events: selectedEvts.join(','),
+                person_in_direction: document.getElementById('cam-form-person-in-dir') ? document.getElementById('cam-form-person-in-dir').value : 'TOP_TO_BOTTOM',
+                person_direction_filter: document.getElementById('cam-form-person-dir-filter') ? document.getElementById('cam-form-person-dir-filter').value : 'BOTH',
+                person_cooldown_seconds: document.getElementById('cam-form-person-cooldown') ? (parseInt(document.getElementById('cam-form-person-cooldown').value, 10) || 15) : 15,
+                person_alert_enabled: document.getElementById('cam-form-person-alert') ? (document.getElementById('cam-form-person-alert').value === 'true') : true,
+                person_identify_enabled: document.getElementById('cam-form-person-identify') ? (document.getElementById('cam-form-person-identify').value === 'true') : false,
+                person_event_type_ids: getSelectedCameraPersonEventTypeIds(),
                 is_active: document.getElementById('cam-form-active').value === 'true',
                 is_recording: document.getElementById('cam-form-recording') ? (document.getElementById('cam-form-recording').value === 'true') : false
             };
@@ -8926,14 +9837,36 @@
             }
         }
 
+        const _ttsQueue = [];
+        let _ttsIsPlaying = false;
+
+        function _playNextTts() {
+            if (_ttsIsPlaying || _ttsQueue.length === 0) return;
+            const nextText = _ttsQueue.shift();
+            if (!nextText) { _playNextTts(); return; }
+            _ttsIsPlaying = true;
+            try {
+                const ttsUrl = `/api/v1/tts?text=${encodeURIComponent(nextText)}`;
+                const audio = new Audio(ttsUrl);
+                audio.playbackRate = 0.98;
+                const done = () => {
+                    _ttsIsPlaying = false;
+                    _playNextTts();
+                };
+                audio.onended = done;
+                audio.onerror = done;
+                audio.play().catch(done);
+            } catch (e) {
+                _ttsIsPlaying = false;
+                _playNextTts();
+            }
+        }
+
         function speakText(text) {
             if (!voiceAlertEnabled || !text) return;
-            try {
-                const ttsUrl = `/api/v1/tts?text=${encodeURIComponent(text)}`;
-                const audio = new Audio(ttsUrl);
-                audio.playbackRate = 0.95;
-                audio.play().catch(e => {});
-            } catch (e) { }
+            if (_ttsQueue.length >= 10) _ttsQueue.shift();
+            _ttsQueue.push(String(text).trim());
+            _playNextTts();
         }
 
         /* --- WEBSOCKET REAL-TIME DISPATCHER --- */
@@ -9160,8 +10093,1396 @@
                     }
 
                     showToast(`🎥 Đã tạo xong video clip 10s cho xe [${data.plate_number}]!`, "info", 3500);
+                } else if (msg.event === 'person_detected') {
+                    const data = msg.data;
+                    if (currentUser && currentUser.role !== 'admin') {
+                        const authIds = data.authorized_user_ids || [];
+                        if (authIds.length > 0 && !authIds.includes(currentUser.id)) return;
+                    }
+                    if (typeof handleRealtimePersonDetected === 'function') {
+                        handleRealtimePersonDetected(data);
+                    }
+                } else if (msg.event === 'person_log_video_ready') {
+                    const data = msg.data;
+                    if (typeof handleRealtimePersonVideoReady === 'function') {
+                        handleRealtimePersonVideoReady(data);
+                    }
+                } else if (msg.event === 'person_deleted') {
+                    if (typeof currentTab !== 'undefined' && currentTab === 'person-history') {
+                        if (typeof fetchPersonHistoryLogs === 'function') fetchPersonHistoryLogs(currentPersonHistoryPage || 1);
+                    }
+                    if (typeof loadRecentDashboardPersonLogs === 'function') loadRecentDashboardPersonLogs();
+                    if (typeof updatePersonTrashBadge === 'function') updatePersonTrashBadge();
                 }
             };
+        }
+
+        /* ========================================== */
+        /* PERSON DETECTION HISTORY & REALTIME MODULE */
+        /* ========================================== */
+        let currentDashboardFeedTab = 'vehicle';
+        let dashPersonUnreadCount = 0;
+        let currentPersonHistoryMode = 'all';
+        let currentPersonHistoryPage = 1;
+        let currentPersonLogs = [];
+        let selectedPersonLogIds = new Set();
+
+        function renderPersonIdentityBadge(item) {
+            const name = item.person_name;
+            const method = (item.identify_method || '').toUpperCase();
+            const scorePct = item.identity_score ? Math.round(item.identity_score * 100) + '%' : '';
+            if (item.known_person_id && name) {
+                const methodBadge = method === 'BODY_REID'
+                    ? `<span class="text-[9px] text-sky-300 ml-1" title="Nhận diện qua trang phục trong ca">(Trang phục ${scorePct})</span>`
+                    : (method === 'MANUAL'
+                        ? `<span class="text-[9px] text-cyan-300 ml-1">(Đã gán)</span>`
+                        : `<span class="text-[9px] text-emerald-200 ml-1">${scorePct ? '(' + scorePct + ')' : ''}</span>`);
+                return `
+                    <div class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 whitespace-nowrap">
+                        <i class="fa-solid fa-id-card mr-1"></i>${name}${methodBadge}
+                    </div>
+                `;
+            }
+            if (name === 'Người lạ' || method === 'UNKNOWN_FACE') {
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/35 whitespace-nowrap"><i class="fa-solid fa-user-secret mr-1"></i>Người lạ</span>`;
+            }
+            if (method === 'NO_FACE') {
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-slate-700/40 text-slate-400 border border-slate-600/40 whitespace-nowrap">Chưa rõ mặt</span>`;
+            }
+            return `<span class="text-xs text-slate-500">-</span>`;
+        }
+
+        function renderPersonDirectionBadge(direction) {
+            const d = (direction || 'APPEAR').toUpperCase();
+            if (d === 'IN') {
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-teal-500/20 text-teal-300 border border-teal-500/35 whitespace-nowrap"><i class="fa-solid fa-arrow-right-to-bracket mr-1"></i>Đi vào</span>`;
+            }
+            if (d === 'OUT') {
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/35 whitespace-nowrap"><i class="fa-solid fa-arrow-right-from-bracket mr-1"></i>Đi ra</span>`;
+            }
+            return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-600/25 text-slate-300 border border-slate-500/35 whitespace-nowrap"><i class="fa-solid fa-person mr-1"></i>Xuất hiện</span>`;
+        }
+
+        function switchDashboardFeedTab(tab) {
+            currentDashboardFeedTab = tab;
+            const vehWrap = document.getElementById('dashboard-vehicle-feed-wrap');
+            const perWrap = document.getElementById('dashboard-person-feed-wrap');
+            const vehBtn = document.getElementById('dash-feed-tab-vehicle');
+            const perBtn = document.getElementById('dash-feed-tab-person');
+            const badge = document.getElementById('dash-person-unread-badge');
+
+            if (vehWrap) vehWrap.classList.toggle('hidden', tab !== 'vehicle');
+            if (perWrap) perWrap.classList.toggle('hidden', tab !== 'person');
+
+            if (vehBtn && perBtn) {
+                if (tab === 'vehicle') {
+                    vehBtn.className = "px-3 py-1 rounded-lg text-xs font-semibold bg-blue-600 text-white shadow transition-all flex items-center space-x-1.5";
+                    perBtn.className = "px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all flex items-center space-x-1.5";
+                } else {
+                    perBtn.className = "px-3 py-1 rounded-lg text-xs font-semibold bg-amber-600 text-white shadow transition-all flex items-center space-x-1.5";
+                    vehBtn.className = "px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all flex items-center space-x-1.5";
+                    dashPersonUnreadCount = 0;
+                    if (badge) {
+                        badge.innerText = '0';
+                        badge.classList.add('hidden');
+                    }
+                    loadRecentDashboardPersonLogs();
+                }
+            }
+        }
+
+        function renderDashboardPersonRowHtml(d) {
+            const zoneBadge = d.zone_code === 'KHO_BAI'
+                ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">Kho Bãi</span>`
+                : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-300">${d.zone_name || 'Trường Lái'}</span>`;
+            const safeCam = (d.camera_name || `Camera #${d.camera_id}`).replace(/'/g, "\\'");
+            const clipLabel = `NGUOI_${d.direction || 'APPEAR'}`;
+            return `
+                <tr class="hover:bg-slate-800/40 transition-colors">
+                    <td class="p-2.5 sm:p-3 text-xs text-slate-300 whitespace-nowrap font-mono">${d.detected_at || ''}</td>
+                    <td class="p-2.5 sm:p-3">
+                        <div class="font-semibold text-white text-xs">${d.camera_name || ('Cam #' + d.camera_id)}</div>
+                        <div class="mt-0.5">${zoneBadge}</div>
+                    </td>
+                    <td class="p-2.5 sm:p-3">${renderPersonDirectionBadge(d.direction)}</td>
+                    <td class="p-2.5 sm:p-3">${renderPersonIdentityBadge(d)}</td>
+                    <td class="p-2.5 sm:p-3">
+                        <span class="px-2 py-0.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono">
+                            <i class="fa-solid fa-user mr-1 text-[10px]"></i>${d.person_count || 1}
+                        </span>
+                    </td>
+                    <td class="p-2.5 sm:p-3 text-xs text-slate-300 max-w-[260px]">
+                        <div class="truncate" title="${(d.summary || '').replace(/"/g, '&quot;')}">${d.summary || '-'}</div>
+                        ${d.monitoring_event_title ? `<div class="mt-0.5"><span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 truncate max-w-[220px]" title="${d.monitoring_event_title}"><i class="fa-solid fa-calendar-check mr-1"></i>${d.monitoring_event_title}</span></div>` : ''}
+                    </td>
+                    <td class="p-2.5 sm:p-3 text-xs text-slate-400 font-mono">${((d.confidence_score || 0) * 100).toFixed(1)}%</td>
+                    <td class="p-2.5 sm:p-3">
+                        <div class="flex items-center space-x-1.5">
+                            <img src="${d.image_crop_path}" onclick="openImageViewer('${d.image_crop_path}', 'Ảnh Cắt Người - ${safeCam}')" class="h-9 w-9 object-cover rounded border border-amber-500/40 bg-slate-900 cursor-zoom-in hover:scale-110 transition-transform" title="Ảnh cắt người">
+                            <img src="${d.image_full_path}" onclick="openImageViewer('${d.image_full_path}', 'Ảnh Toàn Cảnh Người - ${safeCam}')" class="h-9 w-14 object-cover rounded border border-slate-700 bg-slate-900 cursor-zoom-in hover:scale-110 transition-transform" title="Ảnh toàn cảnh">
+                        </div>
+                    </td>
+                    <td class="p-2.5 sm:p-3 text-right whitespace-nowrap space-x-1" id="dash-person-row-actions-${d.id}">
+                        ${d.video_path ? `
+                            <button onclick="openEventVideoModal('${d.video_path}', '${clipLabel}', '${d.detected_at}', '${safeCam}', '${d.image_full_path}', '${d.image_crop_path}', null)" class="btn-person-event-video px-2 py-1 text-xs bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 rounded-lg font-medium transition-all" title="Xem clip 10s sự kiện">
+                                <i class="fa-solid fa-circle-play mr-1 text-blue-400"></i>Clip 10s
+                            </button>
+                        ` : (d.has_event_clip ? `
+                            <span id="dash-person-clip-pending-${d.id}" class="inline-flex items-center px-1.5 py-0.5 text-[10px] text-cyan-400 bg-cyan-950/60 border border-cyan-800/40 rounded animate-pulse">
+                                <i class="fa-solid fa-spinner fa-spin mr-1"></i>Clip...
+                            </span>
+                        ` : '')}
+                        <button onclick="openPlaybackForEvent(${d.camera_id}, '${d.detected_at}', '${clipLabel}')" class="px-2 py-1 text-xs bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 rounded-lg" title="Xem lại video">
+                            <i class="fa-solid fa-film mr-1"></i>Video
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }
+
+        async function loadRecentDashboardPersonLogs() {
+            const tbody = document.getElementById('realtime-person-log-body');
+            if (!tbody) return;
+            try {
+                const res = await fetch('/api/v1/person-logs?page=1&page_size=15&is_deleted=false', { headers: getAuthHeaders() });
+                if (!res.ok) return;
+                const data = await res.json();
+                const items = data.items || [];
+                if (items.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="9" class="p-6 text-center text-slate-500 text-xs sm:text-sm">Chưa có sự kiện phát hiện người gần đây...</td></tr>`;
+                    return;
+                }
+                tbody.innerHTML = items.map(d => renderDashboardPersonRowHtml(d)).join('');
+            } catch (e) { }
+        }
+
+        function handleRealtimePersonDetected(data) {
+            const tbody = document.getElementById('realtime-person-log-body');
+            if (tbody) {
+                if (tbody.querySelector('td[colspan]')) tbody.innerHTML = '';
+                tbody.insertAdjacentHTML('afterbegin', renderDashboardPersonRowHtml(data));
+                while (tbody.children.length > 25) tbody.removeChild(tbody.lastChild);
+            }
+
+            if (currentDashboardFeedTab !== 'person') {
+                dashPersonUnreadCount++;
+                const badge = document.getElementById('dash-person-unread-badge');
+                if (badge) {
+                    badge.innerText = dashPersonUnreadCount > 99 ? '99+' : String(dashPersonUnreadCount);
+                    badge.classList.remove('hidden');
+                }
+            }
+
+            if (typeof currentTab !== 'undefined' && currentTab === 'person-history') {
+                fetchPersonHistoryLogs(currentPersonHistoryPage || 1);
+            }
+
+            const dirText = data.direction === 'IN' ? 'đi vào' : (data.direction === 'OUT' ? 'đi ra' : 'xuất hiện');
+            if (data.known_person_id && data.person_name) {
+                showToast(`🪪 Nhận diện ${data.person_name} ${dirText} tại ${data.camera_name || 'Camera'}!`, 'success', 5000);
+            } else if (data.person_name === 'Người lạ') {
+                showToast(`🚨 Cảnh báo Người lạ ${dirText} tại ${data.camera_name || 'Camera'}!`, 'error', 5500);
+            } else {
+                showToast(`🚶 Phát hiện ${data.person_count || 1} người ${dirText} tại ${data.camera_name || 'Camera'}!`, data.direction === 'OUT' ? 'info' : 'warning', 4500);
+            }
+            if (data.voice_message && typeof speakText === 'function') {
+                speakText(data.voice_message);
+            }
+        }
+
+        function handleRealtimePersonVideoReady(data) {
+            const logId = data.id;
+            const videoUrl = data.video_url || data.video_path;
+            const pendingBadge = document.getElementById(`dash-person-clip-pending-${logId}`);
+            const actionCell = document.getElementById(`dash-person-row-actions-${logId}`);
+            if (actionCell && !actionCell.querySelector('.btn-person-event-video')) {
+                const btn = document.createElement('button');
+                btn.className = 'btn-person-event-video px-2 py-1 text-xs bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 rounded-lg font-medium transition-all animate-bounce';
+                btn.title = 'Xem clip 10s sự kiện';
+                btn.innerHTML = '<i class="fa-solid fa-circle-play mr-1 text-blue-400"></i>Clip 10s';
+                btn.onclick = () => openEventVideoModal(videoUrl, 'NGUOI_XUAT_HIEN', '', '', '', '', null);
+                if (pendingBadge) pendingBadge.replaceWith(btn);
+                else actionCell.insertBefore(btn, actionCell.firstChild);
+                setTimeout(() => btn.classList.remove('animate-bounce'), 4000);
+            }
+            if (typeof currentTab !== 'undefined' && currentTab === 'person-history') {
+                fetchPersonHistoryLogs(currentPersonHistoryPage || 1);
+            }
+        }
+
+        function buildPersonHistoryFilterParams() {
+            const startDate = document.getElementById('pfilter-start-date')?.value.trim() || '';
+            const endDate = document.getElementById('pfilter-end-date')?.value.trim() || '';
+            const camId = document.getElementById('pfilter-camera')?.value || '';
+            const zone = document.getElementById('pfilter-zone')?.value || '';
+            const direction = document.getElementById('pfilter-direction')?.value || '';
+            const monitoringEventId = document.getElementById('pfilter-monitoring-event')?.value || '';
+            const identityFilter = document.getElementById('pfilter-identity')?.value || '';
+            const keyword = document.getElementById('pfilter-keyword')?.value.trim() || '';
+
+            if (startDate && endDate && startDate > endDate) {
+                showToast("Khoảng thời gian không hợp lệ: 'Từ ngày' phải nhỏ hơn hoặc bằng 'Đến ngày'!", "warning");
+                return null;
+            }
+
+            const params = new URLSearchParams();
+            params.set('is_deleted', currentPersonHistoryMode === 'trash' ? 'true' : 'false');
+            if (startDate) params.set('start_date', startDate);
+            if (endDate) params.set('end_date', endDate);
+            if (camId) params.set('camera_id', camId);
+            if (zone) params.set('zone_code', zone);
+            if (direction) params.set('direction', direction);
+            if (monitoringEventId) params.set('monitoring_event_id', monitoringEventId);
+            if (identityFilter) params.set('identity_filter', identityFilter);
+            if (keyword) params.set('keyword', keyword);
+            return params;
+        }
+
+        function switchPersonHistoryMode(mode) {
+            currentPersonHistoryMode = mode;
+            deselectAllPersonLogs();
+            const btnAll = document.getElementById('subtab-person-all');
+            const btnTrash = document.getElementById('subtab-person-trash');
+            const trashActions = document.getElementById('person-trash-actions-container');
+
+            if (mode === 'trash') {
+                if (btnAll) btnAll.className = "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-700/80 flex items-center space-x-2 whitespace-nowrap";
+                if (btnTrash) btnTrash.className = "role-admin-only px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-rose-600 text-white shadow-lg shadow-rose-600/30 flex items-center space-x-2 whitespace-nowrap";
+                if (trashActions) { trashActions.classList.remove('hidden'); trashActions.classList.add('flex'); }
+            } else {
+                if (btnAll) btnAll.className = "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-amber-600 text-white shadow-lg shadow-amber-600/30 flex items-center space-x-2 whitespace-nowrap";
+                if (btnTrash) btnTrash.className = "role-admin-only px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-rose-300 border border-slate-700/80 flex items-center space-x-2 whitespace-nowrap";
+                if (trashActions) { trashActions.classList.add('hidden'); trashActions.classList.remove('flex'); }
+            }
+            if (typeof applyUserPermissions === 'function') applyUserPermissions();
+            fetchPersonHistoryLogs(1);
+        }
+
+        async function fetchPersonHistoryLogs(page = 1) {
+            currentPersonHistoryPage = page;
+            const params = buildPersonHistoryFilterParams();
+            if (!params) return;
+            params.set('page', String(page));
+            params.set('page_size', '20');
+            try {
+                const res = await fetch(`/api/v1/person-logs?${params.toString()}`, { headers: getAuthHeaders() });
+                if (!res.ok) {
+                    if (res.status === 403) showToast("Bạn không có quyền truy cập mục này!", "error");
+                    return;
+                }
+                const data = await res.json();
+                currentPersonLogs = data.items || [];
+                renderPersonHistoryTable(currentPersonLogs);
+                renderPersonPagination(data.page, data.total, data.page_size);
+            } catch (err) { }
+        }
+
+        function renderPersonHistoryTable(items) {
+            const tbody = document.getElementById('person-history-table-body');
+            if (!tbody) return;
+            const canManage = currentUser && (currentUser.role === 'admin' || currentUser.role === 'quan_ly');
+            const isAdmin = currentUser && currentUser.role === 'admin';
+            const showCheck = (currentPersonHistoryMode === 'trash') ? isAdmin : canManage;
+
+            if (!items || items.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="11" class="p-8 text-center text-slate-500 font-medium">Không có sự kiện phát hiện người nào phù hợp.</td></tr>`;
+                updatePersonBatchActionBar();
+                return;
+            }
+
+            tbody.innerHTML = items.map(item => {
+                const zoneBadge = item.zone_code === 'KHO_BAI'
+                    ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">Kho Bãi</span>`
+                    : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-300">${item.zone_code === 'TRUONGLAI' ? 'Trường Lái' : (item.zone_code || '-')}</span>`;
+                const isChecked = selectedPersonLogIds.has(item.id) ? 'checked' : '';
+                const safeCam = (item.camera_name || `Cam #${item.camera_id}`).replace(/'/g, "\\'");
+                const clipLabel = `NGUOI_${item.direction || 'APPEAR'}`;
+                return `
+                    <tr class="hover:bg-slate-800/40 border-b border-slate-800/60 ${selectedPersonLogIds.has(item.id) ? 'bg-amber-950/20' : ''}">
+                        <td class="p-3 text-center">
+                            ${showCheck ? `<input type="checkbox" value="${item.id}" onchange="onPersonRowCheckChange(${item.id}, this.checked)" ${isChecked} class="person-row-checkbox w-4 h-4 rounded border-slate-700 bg-slate-900 text-amber-600 cursor-pointer">` : ''}
+                        </td>
+                        <td class="p-3 font-mono text-slate-400">#${item.id}</td>
+                        <td class="p-3 text-xs text-slate-300 whitespace-nowrap font-mono">${item.detected_at}</td>
+                        <td class="p-3">
+                            <div class="font-medium text-white text-xs sm:text-sm">${item.camera_name}</div>
+                            <div class="mt-0.5">${zoneBadge}</div>
+                        </td>
+                        <td class="p-3">${renderPersonDirectionBadge(item.direction)}</td>
+                        <td class="p-3">${renderPersonIdentityBadge(item)}</td>
+                        <td class="p-3">
+                            <span class="px-2 py-0.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono">
+                                <i class="fa-solid fa-user mr-1 text-[10px]"></i>${item.person_count || 1} người
+                            </span>
+                        </td>
+                        <td class="p-3 text-xs font-mono text-slate-400">${((item.confidence_score || 0) * 100).toFixed(1)}%</td>
+                        <td class="p-3">
+                            <div class="flex items-center space-x-1.5">
+                                ${item.image_face_path ? `<img src="${item.image_face_path}" onclick="openImageViewer('${item.image_face_path}', 'Ảnh Khuôn Mặt #${item.id} - ${safeCam}')" class="h-10 w-10 object-cover rounded-full border border-emerald-400/60 bg-slate-900 cursor-zoom-in hover:scale-110 transition-transform" title="Ảnh cắt khuôn mặt">` : ''}
+                                <img src="${item.image_crop_path}" onclick="openImageViewer('${item.image_crop_path}', 'Ảnh Cắt Người #${item.id} - ${safeCam}')" class="h-10 w-10 object-cover rounded border border-amber-500/40 bg-slate-900 cursor-zoom-in hover:scale-110 transition-transform" title="Phóng to ảnh cắt người">
+                                <img src="${item.image_full_path}" onclick="openImageViewer('${item.image_full_path}', 'Ảnh Toàn Cảnh #${item.id} - ${safeCam}')" class="h-10 w-16 object-cover rounded border border-slate-700 bg-slate-900 cursor-zoom-in hover:scale-110 transition-transform" title="Phóng to ảnh toàn cảnh">
+                            </div>
+                        </td>
+                        <td class="p-3 text-xs text-slate-300 max-w-[240px]">
+                            <div class="truncate" title="${(item.summary || '').replace(/"/g, '&quot;')}">${item.summary || '-'}</div>
+                            ${item.monitoring_event_title ? `<div class="mt-0.5"><span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 truncate max-w-[220px]" title="${item.monitoring_event_title}"><i class="fa-solid fa-calendar-check mr-1"></i>${item.monitoring_event_title}</span></div>` : ''}
+                            ${currentPersonHistoryMode === 'trash' ? `<div class="text-[10px] text-rose-400 mt-0.5">Xóa bởi ${item.deleted_by || 'admin'} (${item.deleted_at || ''})</div>` : ''}
+                        </td>
+                        <td class="p-3 text-right space-x-1 whitespace-nowrap">
+                            ${item.video_path ? `
+                                <button onclick="openEventVideoModal('${item.video_path}', '${clipLabel}', '${item.detected_at}', '${safeCam}', '${item.image_full_path}', '${item.image_crop_path}', null)" class="px-2.5 py-1 text-xs bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 rounded-lg font-medium transition-all" title="Xem clip 10s sự kiện">
+                                    <i class="fa-solid fa-circle-play mr-1 text-blue-400"></i>Clip 10s
+                                </button>
+                            ` : ''}
+                            ${(canManage && currentPersonHistoryMode !== 'trash') ? `
+                                <button onclick="openTrainFromLogsModal([${item.id}])" class="px-2.5 py-1 text-xs bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-300 border border-cyan-500/30 rounded-lg font-medium" title="Gán tên & Train cho lần sau">
+                                    <i class="fa-solid fa-id-card-clip mr-1"></i>Gán tên
+                                </button>
+                            ` : ''}
+                            <button onclick="openPlaybackForEvent(${item.camera_id}, '${item.detected_at}', '${clipLabel}')" class="px-2.5 py-1 text-xs bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 rounded-lg" title="Xem lại video">
+                                <i class="fa-solid fa-film mr-1"></i>Video
+                            </button>
+                            ${currentPersonHistoryMode === 'trash' ? (isAdmin ? `
+                                <button onclick="restorePersonLog(${item.id})" class="px-2 py-1 text-xs bg-emerald-600/20 text-emerald-300 rounded-lg" title="Khôi phục"><i class="fa-solid fa-rotate-left"></i></button>
+                                <button onclick="permanentDeletePersonLog(${item.id})" class="px-2 py-1 text-xs bg-rose-600/20 text-rose-400 rounded-lg" title="Xóa vĩnh viễn"><i class="fa-solid fa-trash-can"></i></button>
+                            ` : '') : (canManage ? `
+                                <button onclick="deletePersonLog(${item.id})" class="px-2 py-1 text-xs bg-rose-600/20 text-rose-400 rounded-lg" title="Xóa"><i class="fa-solid fa-trash-can"></i></button>
+                            ` : '')}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            updatePersonBatchActionBar();
+        }
+
+        function renderPersonPagination(page, total, pageSize) {
+            const info = document.getElementById('person-pagination-info');
+            const btns = document.getElementById('person-pagination-btns');
+            if (info) info.innerText = `Hiển thị ${currentPersonLogs.length} / ${total} sự kiện phát hiện người (Trang ${page})`;
+            if (!btns) return;
+            const totalPages = Math.max(1, Math.ceil(total / pageSize));
+            let html = '';
+            if (page > 1) {
+                html += `<button onclick="fetchPersonHistoryLogs(${page - 1})" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs">Trước</button>`;
+            }
+            const startP = Math.max(1, page - 2);
+            const endP = Math.min(totalPages, page + 2);
+            for (let p = startP; p <= endP; p++) {
+                html += `<button onclick="fetchPersonHistoryLogs(${p})" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${p === page ? 'bg-amber-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-300'}">${p}</button>`;
+            }
+            if (page < totalPages) {
+                html += `<button onclick="fetchPersonHistoryLogs(${page + 1})" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs">Sau</button>`;
+            }
+            btns.innerHTML = html;
+        }
+
+        function resetPersonHistoryFilters() {
+            ['pfilter-start-date', 'pfilter-end-date', 'pfilter-camera', 'pfilter-zone', 'pfilter-direction', 'pfilter-monitoring-event', 'pfilter-identity', 'pfilter-keyword'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            deselectAllPersonLogs();
+            fetchPersonHistoryLogs(1);
+        }
+
+        function setPersonHistoryDatePreset(preset) {
+            const sEl = document.getElementById('pfilter-start-date');
+            const eEl = document.getElementById('pfilter-end-date');
+            if (!sEl || !eEl) return;
+            const fmtDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const now = new Date();
+            if (preset === 'clear') {
+                sEl.value = ''; eEl.value = '';
+            } else if (preset === 'today') {
+                sEl.value = fmtDate(now); eEl.value = fmtDate(now);
+            } else if (preset === 'yesterday') {
+                const y = new Date(now); y.setDate(y.getDate() - 1);
+                sEl.value = fmtDate(y); eEl.value = fmtDate(y);
+            } else if (preset === '7days') {
+                const s = new Date(now); s.setDate(s.getDate() - 6);
+                sEl.value = fmtDate(s); eEl.value = fmtDate(now);
+            } else if (preset === 'this_month') {
+                const s = new Date(now.getFullYear(), now.getMonth(), 1);
+                sEl.value = fmtDate(s); eEl.value = fmtDate(now);
+            }
+            fetchPersonHistoryLogs(1);
+        }
+
+        async function exportPersonLogsExcel() {
+            const params = buildPersonHistoryFilterParams();
+            if (!params) return;
+            const btn = document.getElementById('btn-export-person-excel');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-sm"></i><span>Đang xuất Excel...</span>';
+            }
+            try {
+                const res = await fetch(`/api/v1/person-logs/export-excel?${params.toString()}`, { headers: getAuthHeaders() });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    showToast("Lỗi khi xuất Excel: " + (err.detail || `HTTP ${res.status}`), "error");
+                    return;
+                }
+                const blob = await res.blob();
+                let filename = `Lich_su_phat_hien_nguoi_${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')}.xlsx`;
+                const disp = res.headers.get('Content-Disposition') || '';
+                const m = disp.match(/filename\*?=(?:UTF-8''|")?([^";\n]+)/i);
+                if (m && m[1]) filename = decodeURIComponent(m[1].replace(/"/g, '').trim());
+
+                const blobUrl = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(blobUrl);
+                showToast("Đã xuất file Excel báo cáo phát hiện người!", "success");
+            } catch (err) {
+                showToast("Lỗi kết nối khi xuất Excel: " + err, "error");
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-file-excel text-sm"></i><span>Xuất Excel</span>';
+                }
+            }
+        }
+
+        async function updatePersonTrashBadge() {
+            if (!currentUser || currentUser.role !== 'admin') return;
+            try {
+                const res = await fetch('/api/v1/person-logs/trash/count', { headers: getAuthHeaders() });
+                if (res.ok) {
+                    const data = await res.json();
+                    const badge = document.getElementById('person-trash-count-badge');
+                    if (badge) badge.innerText = data.count || 0;
+                }
+            } catch (e) { }
+        }
+
+        function toggleSelectAllPersonLogs(checked) {
+            document.querySelectorAll('.person-row-checkbox').forEach(cb => {
+                cb.checked = checked;
+                const id = parseInt(cb.value, 10);
+                if (checked) selectedPersonLogIds.add(id);
+                else selectedPersonLogIds.delete(id);
+            });
+            updatePersonBatchActionBar();
+        }
+
+        function onPersonRowCheckChange(id, checked) {
+            if (checked) selectedPersonLogIds.add(id);
+            else selectedPersonLogIds.delete(id);
+            updatePersonBatchActionBar();
+        }
+
+        function deselectAllPersonLogs() {
+            selectedPersonLogIds.clear();
+            const master = document.getElementById('person-check-all');
+            if (master) master.checked = false;
+            document.querySelectorAll('.person-row-checkbox').forEach(cb => cb.checked = false);
+            updatePersonBatchActionBar();
+        }
+
+        function updatePersonBatchActionBar() {
+            const bar = document.getElementById('person-batch-actions');
+            const cnt = document.getElementById('person-selected-count');
+            const btnTrain = document.getElementById('btn-person-batch-train');
+            const btnDel = document.getElementById('btn-person-batch-delete');
+            const btnRes = document.getElementById('btn-person-batch-restore');
+            const btnPerm = document.getElementById('btn-person-batch-permanent');
+            if (cnt) cnt.innerText = selectedPersonLogIds.size;
+            if (!bar) return;
+            if (selectedPersonLogIds.size > 0) {
+                bar.classList.remove('hidden');
+                bar.classList.add('flex');
+                const inTrash = currentPersonHistoryMode === 'trash';
+                if (btnTrain) btnTrain.classList.toggle('hidden', inTrash);
+                if (btnDel) btnDel.classList.toggle('hidden', inTrash);
+                if (btnRes) btnRes.classList.toggle('hidden', !inTrash);
+                if (btnPerm) btnPerm.classList.toggle('hidden', !inTrash);
+            } else {
+                bar.classList.add('hidden');
+                bar.classList.remove('flex');
+            }
+        }
+
+        async function deletePersonLog(logId) {
+            const ok = await showCustomConfirmModal({
+                title: 'Xóa Sự Kiện Phát Hiện Người',
+                message: `Chuyển sự kiện phát hiện người #${logId} vào Thùng Rác?`,
+                confirmText: 'Chuyển vào Thùng Rác',
+                confirmType: 'danger'
+            });
+            if (!ok) return;
+            const res = await fetch(`/api/v1/person-logs/${logId}`, { method: 'DELETE', headers: getAuthHeaders() });
+            if (res.ok) {
+                selectedPersonLogIds.delete(logId);
+                fetchPersonHistoryLogs(currentPersonHistoryPage || 1);
+                loadRecentDashboardPersonLogs();
+                updatePersonTrashBadge();
+                showToast(`Đã chuyển sự kiện #${logId} vào thùng rác.`, "success");
+            }
+        }
+
+        async function restorePersonLog(logId) {
+            const res = await fetch(`/api/v1/person-logs/${logId}/restore`, { method: 'POST', headers: getAuthHeaders() });
+            if (res.ok) {
+                fetchPersonHistoryLogs(currentPersonHistoryPage || 1);
+                loadRecentDashboardPersonLogs();
+                updatePersonTrashBadge();
+                showToast(`Đã khôi phục sự kiện #${logId}.`, "success");
+            }
+        }
+
+        async function permanentDeletePersonLog(logId) {
+            const ok = await showCustomConfirmModal({
+                title: 'Xóa Vĩnh Viễn Sự Kiện',
+                message: `Xóa vĩnh viễn sự kiện phát hiện người #${logId} khỏi cơ sở dữ liệu?`,
+                confirmText: 'Xóa Vĩnh Viễn',
+                confirmType: 'danger'
+            });
+            if (!ok) return;
+            const res = await fetch(`/api/v1/person-logs/${logId}/permanent`, { method: 'DELETE', headers: getAuthHeaders() });
+            if (res.ok) {
+                fetchPersonHistoryLogs(currentPersonHistoryPage || 1);
+                updatePersonTrashBadge();
+                showToast(`Đã xóa vĩnh viễn sự kiện #${logId}.`, "info");
+            }
+        }
+
+        async function batchDeleteSelectedPersonLogs() {
+            const ids = Array.from(selectedPersonLogIds);
+            if (!ids.length) return;
+            const ok = await showCustomConfirmModal({
+                title: 'Xóa Hàng Loạt',
+                message: `Chuyển ${ids.length} sự kiện phát hiện người vào Thùng Rác?`,
+                confirmText: 'Xóa Đã Chọn',
+                confirmType: 'danger'
+            });
+            if (!ok) return;
+            const res = await fetch('/api/v1/person-logs/batch-delete', {
+                method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ log_ids: ids })
+            });
+            if (res.ok) {
+                deselectAllPersonLogs();
+                fetchPersonHistoryLogs(1);
+                loadRecentDashboardPersonLogs();
+                updatePersonTrashBadge();
+                showToast(`Đã chuyển ${ids.length} sự kiện vào thùng rác.`, "success");
+            }
+        }
+
+        async function batchRestoreSelectedPersonLogs() {
+            const ids = Array.from(selectedPersonLogIds);
+            if (!ids.length) return;
+            const res = await fetch('/api/v1/person-logs/trash/batch-restore', {
+                method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ log_ids: ids })
+            });
+            if (res.ok) {
+                deselectAllPersonLogs();
+                fetchPersonHistoryLogs(1);
+                loadRecentDashboardPersonLogs();
+                updatePersonTrashBadge();
+                showToast(`Đã khôi phục ${ids.length} sự kiện.`, "success");
+            }
+        }
+
+        async function batchPermanentDeleteSelectedPersonLogs() {
+            const ids = Array.from(selectedPersonLogIds);
+            if (!ids.length) return;
+            const ok = await showCustomConfirmModal({
+                title: 'Xóa Vĩnh Viễn Hàng Loạt',
+                message: `Xóa vĩnh viễn ${ids.length} sự kiện phát hiện người khỏi CSDL?`,
+                confirmText: 'Xóa Vĩnh Viễn',
+                confirmType: 'danger'
+            });
+            if (!ok) return;
+            const res = await fetch('/api/v1/person-logs/trash/batch-permanent-delete', {
+                method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ log_ids: ids })
+            });
+            if (res.ok) {
+                deselectAllPersonLogs();
+                fetchPersonHistoryLogs(1);
+                updatePersonTrashBadge();
+                showToast(`Đã xóa vĩnh viễn ${ids.length} sự kiện.`, "info");
+            }
+        }
+
+        async function emptyPersonTrash() {
+            const ok = await showCustomConfirmModal({
+                title: 'Dọn Sạch Thùng Rác (Phát Hiện Người)',
+                message: 'Xóa vĩnh viễn toàn bộ sự kiện phát hiện người đang có trong thùng rác?',
+                confirmText: 'Dọn Sạch Ngay',
+                confirmType: 'danger'
+            });
+            if (!ok) return;
+            const res = await fetch('/api/v1/person-logs/trash/empty', { method: 'DELETE', headers: getAuthHeaders() });
+            if (res.ok) {
+                deselectAllPersonLogs();
+                fetchPersonHistoryLogs(1);
+                updatePersonTrashBadge();
+                showToast("Đã dọn sạch thùng rác phát hiện người!", "success");
+            }
+        }
+
+
+        /* ========================================== */
+        /* PERSON MONITORING EVENT TYPES & SCHEDULES  */
+        /* ========================================== */
+        let personEventTypesList = [];
+        let personMonitoringEventsList = [];
+
+        function getEventTypeColorBadgeClass(color) {
+            const c = (color || 'amber').toLowerCase();
+            const map = {
+                amber: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+                cyan: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
+                emerald: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+                rose: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+                purple: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
+                blue: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+            };
+            return map[c] || map.amber;
+        }
+
+        function formatScheduleDisplay(isoStr) {
+            if (!isoStr) return '-';
+            const clean = String(isoStr).replace('T', ' ').slice(0, 16);
+            const parts = clean.split(' ');
+            if (parts.length !== 2) return clean;
+            const d = parts[0].split('-');
+            if (d.length !== 3) return clean;
+            return `${d[2]}/${d[1]}/${d[0]} ${parts[1]}`;
+        }
+
+        function toDatetimeLocalValue(isoStr) {
+            if (!isoStr) return '';
+            return String(isoStr).replace(' ', 'T').slice(0, 16);
+        }
+
+        async function loadPersonEventTypesList() {
+            try {
+                const res = await fetch('/api/v1/person-event-types', { headers: getAuthHeaders() });
+                if (!res.ok) return;
+                personEventTypesList = await res.json();
+                renderPersonEventTypesTable();
+                populatePersonEventTypeDropdowns();
+            } catch (e) {
+                console.error("Error loading person event types:", e);
+            }
+        }
+
+        function populatePersonEventTypeDropdowns() {
+            const optsHtml = `<option value="">-- Chọn loại sự kiện --</option>` + personEventTypesList.map(et =>
+                `<option value="${et.id}">${et.name} (${et.code})${et.is_active ? '' : ' [Tắt]'}</option>`
+            ).join('');
+            const evTypeSel = document.getElementById('ps-ev-type-id');
+            if (evTypeSel) {
+                const prev = evTypeSel.value;
+                evTypeSel.innerHTML = optsHtml;
+                if (prev) evTypeSel.value = prev;
+            }
+            const filterSel = document.getElementById('ps-filter-type');
+            if (filterSel) {
+                const prev = filterSel.value;
+                filterSel.innerHTML = `<option value="">-- Tất cả Loại Sự Kiện --</option>` + personEventTypesList.map(et =>
+                    `<option value="${et.id}">${et.name}</option>`
+                ).join('');
+                if (prev) filterSel.value = prev;
+            }
+        }
+
+        function renderCameraPersonEventTypeChecklist(selectedIds = []) {
+            const container = document.getElementById('cam-form-person-event-types-checklist');
+            if (!container) return;
+            const selectedSet = new Set((selectedIds || []).map(x => parseInt(x, 10)));
+            if (!personEventTypesList || personEventTypesList.length === 0) {
+                container.innerHTML = `<div class="text-[11px] text-slate-400 col-span-full py-1">Chưa có Loại Sự Kiện nào. Bấm <b>Quản lý lịch</b> để tạo mới, hoặc bỏ trống để camera quét 24/7.</div>`;
+                return;
+            }
+            container.innerHTML = personEventTypesList.map(et => {
+                const checked = selectedSet.has(et.id) ? 'checked' : '';
+                return `
+                    <label class="flex items-center justify-between p-2 rounded-lg bg-slate-900/90 border border-slate-800 hover:border-amber-500/40 cursor-pointer transition-all">
+                        <div class="flex items-center space-x-2 truncate mr-2">
+                            <input type="checkbox" value="${et.id}" ${checked}
+                                class="cam-person-event-type-cb w-4 h-4 rounded border-slate-600 bg-slate-950 text-amber-500 cursor-pointer">
+                            <span class="text-xs font-semibold text-slate-200 truncate">${et.name}</span>
+                        </div>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-mono border ${getEventTypeColorBadgeClass(et.color)} flex-shrink-0">
+                            ${et.active_events_count}/${et.events_count}
+                        </span>
+                    </label>
+                `;
+            }).join('');
+        }
+
+        function getSelectedCameraPersonEventTypeIds() {
+            const ids = [];
+            document.querySelectorAll('.cam-person-event-type-cb:checked').forEach(cb => {
+                const v = parseInt(cb.value, 10);
+                if (!isNaN(v)) ids.push(v);
+            });
+            return ids;
+        }
+
+        function clearCameraPersonEventTypeChecks() {
+            document.querySelectorAll('.cam-person-event-type-cb').forEach(cb => { cb.checked = false; });
+        }
+
+        async function loadPersonMonitoringEvents() {
+            try {
+                const etId = document.getElementById('ps-filter-type')?.value || '';
+                const st = document.getElementById('ps-filter-status')?.value || 'all';
+                const search = document.getElementById('ps-filter-search')?.value.trim() || '';
+                const params = new URLSearchParams();
+                if (etId) params.set('event_type_id', etId);
+                if (st && st !== 'all') params.set('status', st);
+                if (search) params.set('search', search);
+                const res = await fetch(`/api/v1/person-monitoring-events?${params.toString()}`, { headers: getAuthHeaders() });
+                if (!res.ok) return;
+                personMonitoringEventsList = await res.json();
+                renderPersonMonitoringEventsTable();
+            } catch (e) {
+                console.error("Error loading monitoring events:", e);
+            }
+        }
+
+        async function loadPersonMonitoringEventsDropdown() {
+            try {
+                const sel = document.getElementById('pfilter-monitoring-event');
+                if (!sel) return;
+                const res = await fetch('/api/v1/person-monitoring-events', { headers: getAuthHeaders() });
+                if (!res.ok) return;
+                const items = await res.json();
+                const prev = sel.value;
+                sel.innerHTML = `<option value="">-- Tất cả Lịch Sự Kiện --</option>` + items.map(ev =>
+                    `<option value="${ev.id}">${ev.title} (${formatScheduleDisplay(ev.start_time)})</option>`
+                ).join('');
+                if (prev) sel.value = prev;
+            } catch (e) { }
+        }
+
+        async function openPersonSchedulesModal(tab = 'events') {
+            document.getElementById('person-schedules-modal').classList.remove('hidden');
+            switchPersonScheduleTab(tab);
+            await loadPersonEventTypesList();
+            await loadPersonMonitoringEvents();
+        }
+
+        function closePersonSchedulesModal() {
+            document.getElementById('person-schedules-modal').classList.add('hidden');
+            const camModal = document.getElementById('camera-form-modal');
+            if (camModal && !camModal.classList.contains('hidden') && typeof renderCameraPersonEventTypeChecklist === 'function') {
+                renderCameraPersonEventTypeChecklist(getSelectedCameraPersonEventTypeIds());
+            }
+        }
+
+        function switchPersonScheduleTab(tab) {
+            const evPanel = document.getElementById('ps-panel-events');
+            const tyPanel = document.getElementById('ps-panel-types');
+            const evBtn = document.getElementById('ps-tab-events');
+            const tyBtn = document.getElementById('ps-tab-types');
+            if (evPanel) evPanel.classList.toggle('hidden', tab !== 'events');
+            if (tyPanel) tyPanel.classList.toggle('hidden', tab !== 'types');
+            if (evBtn && tyBtn) {
+                if (tab === 'events') {
+                    evBtn.className = "px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-600 text-white shadow flex items-center space-x-1.5 transition-all";
+                    tyBtn.className = "px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-slate-400 hover:text-white border border-slate-700 flex items-center space-x-1.5 transition-all";
+                } else {
+                    tyBtn.className = "px-3.5 py-2 rounded-xl text-xs font-bold bg-cyan-600 text-white shadow flex items-center space-x-1.5 transition-all";
+                    evBtn.className = "px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-slate-400 hover:text-white border border-slate-700 flex items-center space-x-1.5 transition-all";
+                }
+            }
+        }
+
+        function renderPersonEventStatusBadge(status) {
+            if (status === 'active') {
+                return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">🟢 Đang diễn ra</span>`;
+            }
+            if (status === 'upcoming') {
+                return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 whitespace-nowrap">🔵 Sắp diễn ra</span>`;
+            }
+            if (status === 'disabled') {
+                return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap">⏸️ Đã tắt</span>`;
+            }
+            return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-700/40 text-slate-400 border border-slate-600/40 whitespace-nowrap">⚪ Đã kết thúc</span>`;
+        }
+
+        function renderPersonMonitoringEventsTable() {
+            const tbody = document.getElementById('ps-events-table-body');
+            if (!tbody) return;
+            if (!personMonitoringEventsList || personMonitoringEventsList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-500">Chưa có sự kiện giám sát nào phù hợp.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = personMonitoringEventsList.map(ev => `
+                <tr class="hover:bg-slate-800/40">
+                    <td class="p-3 whitespace-nowrap">
+                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold border ${getEventTypeColorBadgeClass(ev.event_type_color)}">${ev.event_type_name || ('Loại #' + ev.event_type_id)}</span>
+                    </td>
+                    <td class="p-3 max-w-[280px]">
+                        <div class="font-bold text-white">${ev.title}</div>
+                        ${ev.summary ? `<div class="text-[11px] text-slate-300 mt-0.5 line-clamp-2">${ev.summary}</div>` : ''}
+                        ${ev.note ? `<div class="text-[10px] text-slate-500 italic mt-0.5">${ev.note}</div>` : ''}
+                    </td>
+                    <td class="p-3 font-mono text-[11px] text-slate-300 whitespace-nowrap">
+                        <div><span class="text-cyan-400">Từ:</span> ${formatScheduleDisplay(ev.start_time)}</div>
+                        <div><span class="text-blue-400">Đến:</span> ${formatScheduleDisplay(ev.end_time)}</div>
+                    </td>
+                    <td class="p-3 whitespace-nowrap">${renderPersonEventStatusBadge(ev.status)}</td>
+                    <td class="p-3 text-right whitespace-nowrap space-x-1">
+                        <button onclick="togglePersonMonitoringEventActive(${ev.id}, ${!ev.is_active})" class="px-2 py-1 rounded-lg text-xs ${ev.is_active ? 'bg-amber-600/20 text-amber-300' : 'bg-emerald-600/20 text-emerald-300'}" title="${ev.is_active ? 'Tạm tắt' : 'Bật lại'}">
+                            <i class="fa-solid ${ev.is_active ? 'fa-pause' : 'fa-play'}"></i>
+                        </button>
+                        <button onclick="editPersonMonitoringEvent(${ev.id})" class="px-2 py-1 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 rounded-lg text-xs" title="Sửa">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                        <button onclick="deletePersonMonitoringEvent(${ev.id})" class="px-2 py-1 bg-rose-600/20 text-rose-400 hover:bg-rose-600/30 rounded-lg text-xs" title="Xóa">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderPersonEventTypesTable() {
+            const tbody = document.getElementById('ps-types-table-body');
+            if (!tbody) return;
+            if (!personEventTypesList || personEventTypesList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-500">Chưa có loại sự kiện nào.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = personEventTypesList.map(et => `
+                <tr class="hover:bg-slate-800/40">
+                    <td class="p-3">
+                        <span class="px-2 py-0.5 rounded-lg text-xs font-bold border ${getEventTypeColorBadgeClass(et.color)}">${et.name}</span>
+                        <div class="text-[10px] font-mono text-slate-400 mt-1">${et.code}</div>
+                    </td>
+                    <td class="p-3 text-slate-300">${et.description || '-'}</td>
+                    <td class="p-3 font-mono whitespace-nowrap">
+                        <span class="text-emerald-300 font-bold">${et.active_events_count} đang chạy</span> / <span class="text-slate-400">${et.events_count}</span>
+                    </td>
+                    <td class="p-3 font-mono text-cyan-300 whitespace-nowrap">${et.cameras_count} camera</td>
+                    <td class="p-3 whitespace-nowrap">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${et.is_active ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}">${et.is_active ? 'Đang bật' : 'Đã tắt'}</span>
+                    </td>
+                    <td class="p-3 text-right whitespace-nowrap space-x-1">
+                        <button onclick="editPersonEventType(${et.id})" class="px-2 py-1 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 rounded-lg text-xs" title="Sửa">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                        <button onclick="deletePersonEventType(${et.id})" class="px-2 py-1 bg-rose-600/20 text-rose-400 hover:bg-rose-600/30 rounded-lg text-xs" title="Xóa">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function resetPersonEventForm() {
+            document.getElementById('ps-ev-id').value = '';
+            document.getElementById('ps-ev-title').value = '';
+            document.getElementById('ps-ev-summary').value = '';
+            document.getElementById('ps-ev-note').value = '';
+            document.getElementById('ps-ev-start').value = '';
+            document.getElementById('ps-ev-end').value = '';
+            document.getElementById('ps-ev-active').value = 'true';
+            document.getElementById('ps-ev-form-title').innerHTML = '<i class="fa-solid fa-plus-circle"></i> Thêm Sự Kiện Giám Sát Mới';
+            document.getElementById('ps-ev-cancel-edit').classList.add('hidden');
+        }
+
+        function editPersonMonitoringEvent(id) {
+            const ev = personMonitoringEventsList.find(x => x.id === id);
+            if (!ev) return;
+            document.getElementById('ps-ev-id').value = String(ev.id);
+            document.getElementById('ps-ev-type-id').value = String(ev.event_type_id);
+            document.getElementById('ps-ev-title').value = ev.title || '';
+            document.getElementById('ps-ev-summary').value = ev.summary || '';
+            document.getElementById('ps-ev-note').value = ev.note || '';
+            document.getElementById('ps-ev-start').value = toDatetimeLocalValue(ev.start_time);
+            document.getElementById('ps-ev-end').value = toDatetimeLocalValue(ev.end_time);
+            document.getElementById('ps-ev-active').value = ev.is_active ? 'true' : 'false';
+            document.getElementById('ps-ev-form-title').innerHTML = `<i class="fa-solid fa-pen"></i> Sửa Sự Kiện #${ev.id}`;
+            document.getElementById('ps-ev-cancel-edit').classList.remove('hidden');
+        }
+
+        async function handlePersonEventSubmit(e) {
+            e.preventDefault();
+            const evId = document.getElementById('ps-ev-id').value;
+            const startVal = document.getElementById('ps-ev-start').value;
+            const endVal = document.getElementById('ps-ev-end').value;
+            if (!startVal || !endVal || startVal >= endVal) {
+                showToast("Thời gian kết thúc phải lớn hơn thời gian bắt đầu!", "warning");
+                return;
+            }
+            const payload = {
+                event_type_id: parseInt(document.getElementById('ps-ev-type-id').value, 10),
+                title: document.getElementById('ps-ev-title').value.trim(),
+                summary: document.getElementById('ps-ev-summary').value.trim() || null,
+                note: document.getElementById('ps-ev-note').value.trim() || null,
+                start_time: startVal.length === 16 ? startVal + ':00' : startVal,
+                end_time: endVal.length === 16 ? endVal + ':00' : endVal,
+                is_active: document.getElementById('ps-ev-active').value === 'true',
+            };
+            const url = evId ? `/api/v1/person-monitoring-events/${evId}` : '/api/v1/person-monitoring-events';
+            const method = evId ? 'PUT' : 'POST';
+            const res = await fetch(url, { method, headers: getAuthHeaders(), body: JSON.stringify(payload) });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) {
+                showToast(evId ? "Đã cập nhật sự kiện giám sát!" : "Đã thêm sự kiện giám sát mới!", "success");
+                resetPersonEventForm();
+                await loadPersonEventTypesList();
+                await loadPersonMonitoringEvents();
+                await loadPersonMonitoringEventsDropdown();
+                if (!document.getElementById('camera-form-modal').classList.contains('hidden')) {
+                    renderCameraPersonEventTypeChecklist(getSelectedCameraPersonEventTypeIds());
+                }
+            } else {
+                showToast("Lỗi: " + (data.detail || "Không thể lưu sự kiện"), "error");
+            }
+        }
+
+        async function togglePersonMonitoringEventActive(id, nextState) {
+            const res = await fetch(`/api/v1/person-monitoring-events/${id}`, {
+                method: 'PUT',
+                headers: getAuthHeaders(),
+                body: JSON.stringify({ is_active: !!nextState }),
+            });
+            if (res.ok) {
+                await loadPersonEventTypesList();
+                await loadPersonMonitoringEvents();
+                showToast(nextState ? "Đã kích hoạt sự kiện!" : "Đã tạm tắt sự kiện!", "info");
+            }
+        }
+
+        async function deletePersonMonitoringEvent(id) {
+            const ok = await showCustomConfirmModal({
+                title: 'Xóa Sự Kiện Giám Sát',
+                message: `Bạn có chắc muốn xóa sự kiện #${id}?`,
+                confirmText: 'Xóa Sự Kiện',
+                confirmType: 'danger',
+            });
+            if (!ok) return;
+            const res = await fetch(`/api/v1/person-monitoring-events/${id}`, { method: 'DELETE', headers: getAuthHeaders() });
+            if (res.ok) {
+                showToast("Đã xóa sự kiện giám sát.", "info");
+                await loadPersonEventTypesList();
+                await loadPersonMonitoringEvents();
+                await loadPersonMonitoringEventsDropdown();
+            }
+        }
+
+        function resetPersonEventTypeForm() {
+            document.getElementById('ps-type-id').value = '';
+            document.getElementById('ps-type-name').value = '';
+            document.getElementById('ps-type-code').value = '';
+            document.getElementById('ps-type-color').value = 'amber';
+            document.getElementById('ps-type-desc').value = '';
+            document.getElementById('ps-type-active').value = 'true';
+            document.getElementById('ps-type-form-title').innerHTML = '<i class="fa-solid fa-tag"></i> Thêm Loại Sự Kiện Mới';
+            document.getElementById('ps-type-cancel-edit').classList.add('hidden');
+        }
+
+        function editPersonEventType(id) {
+            const et = personEventTypesList.find(x => x.id === id);
+            if (!et) return;
+            document.getElementById('ps-type-id').value = String(et.id);
+            document.getElementById('ps-type-name').value = et.name || '';
+            document.getElementById('ps-type-code').value = et.code || '';
+            document.getElementById('ps-type-color').value = et.color || 'amber';
+            document.getElementById('ps-type-desc').value = et.description || '';
+            document.getElementById('ps-type-active').value = et.is_active ? 'true' : 'false';
+            document.getElementById('ps-type-form-title').innerHTML = `<i class="fa-solid fa-pen"></i> Sửa Loại Sự Kiện #${et.id}`;
+            document.getElementById('ps-type-cancel-edit').classList.remove('hidden');
+        }
+
+        async function handlePersonEventTypeSubmit(e) {
+            e.preventDefault();
+            const typeId = document.getElementById('ps-type-id').value;
+            const payload = {
+                name: document.getElementById('ps-type-name').value.trim(),
+                code: document.getElementById('ps-type-code').value.trim() || null,
+                color: document.getElementById('ps-type-color').value,
+                description: document.getElementById('ps-type-desc').value.trim() || null,
+                is_active: document.getElementById('ps-type-active').value === 'true',
+            };
+            const url = typeId ? `/api/v1/person-event-types/${typeId}` : '/api/v1/person-event-types';
+            const method = typeId ? 'PUT' : 'POST';
+            const res = await fetch(url, { method, headers: getAuthHeaders(), body: JSON.stringify(payload) });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) {
+                showToast(typeId ? "Đã cập nhật loại sự kiện!" : "Đã thêm loại sự kiện mới!", "success");
+                resetPersonEventTypeForm();
+                await loadPersonEventTypesList();
+                await loadPersonMonitoringEvents();
+                await loadCameras();
+                if (!document.getElementById('camera-form-modal').classList.contains('hidden')) {
+                    renderCameraPersonEventTypeChecklist(getSelectedCameraPersonEventTypeIds());
+                }
+            } else {
+                showToast("Lỗi: " + (data.detail || "Không thể lưu loại sự kiện"), "error");
+            }
+        }
+
+        async function deletePersonEventType(id) {
+            const ok = await showCustomConfirmModal({
+                title: 'Xóa Loại Sự Kiện',
+                message: `Xóa loại sự kiện #${id} sẽ xóa các sự kiện thuộc loại này và gỡ khỏi camera đang gán. Tiếp tục?`,
+                confirmText: 'Xóa Loại Sự Kiện',
+                confirmType: 'danger',
+            });
+            if (!ok) return;
+            const res = await fetch(`/api/v1/person-event-types/${id}`, { method: 'DELETE', headers: getAuthHeaders() });
+            if (res.ok) {
+                showToast("Đã xóa loại sự kiện.", "info");
+                await loadPersonEventTypesList();
+                await loadPersonMonitoringEvents();
+                await loadCameras();
+                if (!document.getElementById('camera-form-modal').classList.contains('hidden')) {
+                    renderCameraPersonEventTypeChecklist(getSelectedCameraPersonEventTypeIds());
+                }
+            }
+        }
+
+
+        /* ========================================== */
+        /* KNOWN PERSONS & HUMAN-IN-THE-LOOP TRAINING */
+        /* ========================================== */
+        let knownPersonsList = [];
+        let trainLogIds = [];
+        let trainMode = 'existing';
+
+        function syncQuickUnidentifiedBtn() {
+            const sel = document.getElementById('pfilter-identity');
+            const btn = document.getElementById('btn-quick-unidentified');
+            if (!btn || !sel) return;
+            const active = sel.value === 'UNIDENTIFIED';
+            btn.className = active
+                ? "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-cyan-600 text-white shadow-lg shadow-cyan-600/30 flex items-center space-x-2 whitespace-nowrap"
+                : "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-slate-900/80 hover:bg-slate-800 text-cyan-300 border border-cyan-500/30 flex items-center space-x-2 whitespace-nowrap";
+        }
+
+        function toggleQuickUnidentifiedFilter() {
+            const sel = document.getElementById('pfilter-identity');
+            if (!sel) return;
+            sel.value = sel.value === 'UNIDENTIFIED' ? '' : 'UNIDENTIFIED';
+            syncQuickUnidentifiedBtn();
+            fetchPersonHistoryLogs(1);
+        }
+
+        async function loadKnownPersonsList() {
+            try {
+                const search = document.getElementById('kp-filter-search')?.value.trim() || '';
+                const grp = document.getElementById('kp-filter-group')?.value || '';
+                const params = new URLSearchParams();
+                if (search) params.set('search', search);
+                if (grp) params.set('group_type', grp);
+                const res = await fetch(`/api/v1/known-persons?${params.toString()}`, { headers: getAuthHeaders() });
+                if (!res.ok) return;
+                knownPersonsList = await res.json();
+                renderKnownPersonsList();
+                renderTrainPersonSelectList();
+            } catch (e) {
+                console.error("Error loading known persons:", e);
+            }
+        }
+
+        async function openKnownPersonsModal() {
+            document.getElementById('known-persons-modal').classList.remove('hidden');
+            await loadKnownPersonsList();
+        }
+
+        function closeKnownPersonsModal() {
+            document.getElementById('known-persons-modal').classList.add('hidden');
+        }
+
+        function previewKnownPersonVoice() {
+            const custom = document.getElementById('kp-voice')?.value.trim();
+            const name = document.getElementById('kp-fullname')?.value.trim();
+            const txt = custom || (name ? `Phát hiện ${name} đi vào tại Cổng Chính` : 'Vui lòng nhập họ tên để nghe thử');
+            const audio = new Audio(`/api/v1/tts?text=${encodeURIComponent(txt)}`);
+            audio.play().catch(() => {});
+        }
+
+        function renderKnownPersonsList() {
+            const cont = document.getElementById('kp-list-container');
+            if (!cont) return;
+            if (!knownPersonsList || knownPersonsList.length === 0) {
+                cont.innerHTML = `<div class="col-span-full p-6 text-center text-slate-500 text-xs">Chưa có hồ sơ người quen nào. Hãy thêm mới hoặc dùng nút <b>Gán tên</b> ngay trên ảnh lịch sử!</div>`;
+                return;
+            }
+            cont.innerHTML = knownPersonsList.map(p => {
+                const grpBadge = p.group_type === 'VIP'
+                    ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">⭐ VIP</span>`
+                    : (p.group_type === 'WARNING'
+                        ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">⚠️ Cảnh báo</span>`
+                        : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">👤 Nội bộ</span>`);
+                const facesHtml = (p.faces || []).slice(0, 6).map(f => `
+                    <div class="relative group/face">
+                        <img src="${f.image_path}" class="w-10 h-10 object-cover rounded-lg border border-slate-700 bg-slate-950" title="${f.source === 'trained_from_log' ? 'Train từ camera' : 'Upload'} (${Math.round((f.face_score || 0)*100)}%)">
+                        <button type="button" onclick="deleteKnownPersonFace(${p.id}, ${f.id})" class="hidden group-hover/face:flex absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 text-white text-[9px] items-center justify-center" title="Xóa mẫu mặt">×</button>
+                    </div>
+                `).join('');
+                return `
+                    <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center space-x-2.5 min-w-0">
+                                ${p.avatar_path ? `<img src="${p.avatar_path}" class="w-11 h-11 rounded-xl object-cover border border-emerald-500/40 flex-shrink-0">` : `<div class="w-11 h-11 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-400 flex-shrink-0"><i class="fa-solid fa-user"></i></div>`}
+                                <div class="min-w-0">
+                                    <div class="font-bold text-white text-xs sm:text-sm truncate">${p.full_name}</div>
+                                    <div class="text-[11px] text-slate-400 truncate">${p.person_code ? `<span class="font-mono text-cyan-300 mr-1">${p.person_code}</span>` : ''}${p.department || ''}</div>
+                                    <div class="flex flex-wrap items-center gap-1 mt-1">
+                                        ${grpBadge}
+                                        <span class="text-[10px] text-slate-400 font-mono">${p.faces_count} mặt • ${p.appearance_cache_count} trang phục ca</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-1 flex-shrink-0">
+                                <button onclick="editKnownPerson(${p.id})" class="px-2 py-1 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 rounded-lg text-xs" title="Sửa / Thêm ảnh"><i class="fa-solid fa-pen"></i></button>
+                                <button onclick="deleteKnownPerson(${p.id})" class="px-2 py-1 bg-rose-600/20 text-rose-400 hover:bg-rose-600/30 rounded-lg text-xs" title="Xóa"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                        </div>
+                        ${facesHtml ? `<div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-800/80">${facesHtml}</div>` : `<div class="text-[10px] text-slate-500 italic pt-1 border-t border-slate-800/80">Chưa có mẫu khuôn mặt — bấm Sửa để tải ảnh hoặc Gán tên từ lịch sử camera.</div>`}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function resetKnownPersonForm() {
+            document.getElementById('kp-form-id').value = '';
+            document.getElementById('kp-fullname').value = '';
+            document.getElementById('kp-code').value = '';
+            document.getElementById('kp-dept').value = '';
+            document.getElementById('kp-group').value = 'STAFF';
+            document.getElementById('kp-voice').value = '';
+            document.getElementById('kp-active').value = 'true';
+            if (document.getElementById('kp-face-files')) document.getElementById('kp-face-files').value = '';
+            document.getElementById('kp-form-title').innerHTML = '<i class="fa-solid fa-user-plus"></i> Thêm Hồ Sơ Nhân Sự Mới';
+            document.getElementById('kp-cancel-edit').classList.add('hidden');
+        }
+
+        function editKnownPerson(id) {
+            const p = knownPersonsList.find(x => x.id === id);
+            if (!p) return;
+            document.getElementById('kp-form-id').value = String(p.id);
+            document.getElementById('kp-fullname').value = p.full_name || '';
+            document.getElementById('kp-code').value = p.person_code || '';
+            document.getElementById('kp-dept').value = p.department || '';
+            document.getElementById('kp-group').value = p.group_type || 'STAFF';
+            document.getElementById('kp-voice').value = p.custom_voice_text || '';
+            document.getElementById('kp-active').value = p.is_active ? 'true' : 'false';
+            document.getElementById('kp-form-title').innerHTML = `<i class="fa-solid fa-pen"></i> Sửa Hồ Sơ: ${p.full_name}`;
+            document.getElementById('kp-cancel-edit').classList.remove('hidden');
+        }
+
+        async function handleKnownPersonSubmit(e) {
+            e.preventDefault();
+            const pid = document.getElementById('kp-form-id').value;
+            const payload = {
+                full_name: document.getElementById('kp-fullname').value.trim(),
+                person_code: document.getElementById('kp-code').value.trim() || null,
+                department: document.getElementById('kp-dept').value.trim() || null,
+                group_type: document.getElementById('kp-group').value,
+                custom_voice_text: document.getElementById('kp-voice').value.trim() || null,
+                is_active: document.getElementById('kp-active').value === 'true',
+            };
+            const url = pid ? `/api/v1/known-persons/${pid}` : '/api/v1/known-persons';
+            const method = pid ? 'PUT' : 'POST';
+            const res = await fetch(url, { method, headers: getAuthHeaders(), body: JSON.stringify(payload) });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                showToast("Lỗi: " + (data.detail || "Không thể lưu hồ sơ"), "error");
+                return;
+            }
+
+            const fileInput = document.getElementById('kp-face-files');
+            if (fileInput && fileInput.files && fileInput.files.length > 0) {
+                const fd = new FormData();
+                for (const f of fileInput.files) fd.append('files', f);
+                const token = localStorage.getItem('anpr_access_token');
+                const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+                const upRes = await fetch(`/api/v1/known-persons/${data.id}/faces`, { method: 'POST', headers, body: fd });
+                const upData = await upRes.json().catch(() => ({}));
+                if (!upRes.ok) {
+                    showToast("Đã lưu hồ sơ nhưng ảnh mặt lỗi: " + (upData.detail || ''), "warning", 5000);
+                } else {
+                    showToast(`Đã lưu '${data.full_name}' và nạp mẫu khuôn mặt thành công!`, "success");
+                }
+            } else {
+                showToast(pid ? "Đã cập nhật hồ sơ!" : "Đã tạo hồ sơ nhân sự mới!", "success");
+            }
+            resetKnownPersonForm();
+            await loadKnownPersonsList();
+        }
+
+        async function deleteKnownPerson(id) {
+            const ok = await showCustomConfirmModal({
+                title: 'Xóa Hồ Sơ Nhân Sự',
+                message: `Xóa hồ sơ #${id} cùng toàn bộ ảnh khuôn mặt đã train?`,
+                confirmText: 'Xóa Hồ Sơ',
+                confirmType: 'danger',
+            });
+            if (!ok) return;
+            const res = await fetch(`/api/v1/known-persons/${id}`, { method: 'DELETE', headers: getAuthHeaders() });
+            if (res.ok) {
+                showToast("Đã xóa hồ sơ nhân sự.", "info");
+                await loadKnownPersonsList();
+            }
+        }
+
+        async function deleteKnownPersonFace(personId, faceId) {
+            const res = await fetch(`/api/v1/known-persons/${personId}/faces/${faceId}`, { method: 'DELETE', headers: getAuthHeaders() });
+            if (res.ok) {
+                showToast("Đã xóa mẫu khuôn mặt.", "info");
+                await loadKnownPersonsList();
+            }
+        }
+
+        function openTrainFromSelectedLogs() {
+            const ids = Array.from(selectedPersonLogIds);
+            if (!ids.length) return;
+            openTrainFromLogsModal(ids);
+        }
+
+        async function openTrainFromLogsModal(logIds) {
+            trainLogIds = (logIds || []).map(x => parseInt(x, 10)).filter(x => !isNaN(x));
+            if (!trainLogIds.length) return;
+
+            const preview = document.getElementById('train-logs-preview');
+            if (preview) {
+                const matchedLogs = (currentPersonLogs || []).filter(item => trainLogIds.includes(item.id));
+                preview.innerHTML = matchedLogs.map(item => `
+                    <div class="flex items-center space-x-1.5 p-1 rounded-lg bg-slate-900 border border-slate-800">
+                        <img src="${item.image_crop_path}" class="w-10 h-10 object-cover rounded border border-amber-500/40">
+                        <div class="text-[10px] pr-1">
+                            <div class="font-mono text-slate-300">#${item.id}</div>
+                            <div class="text-slate-400 truncate max-w-[90px]">${item.person_name || 'Chưa rõ'}</div>
+                        </div>
+                    </div>
+                `).join('') || `<span class="text-xs text-slate-400">Đã chọn ${trainLogIds.length} sự kiện ảnh</span>`;
+            }
+
+            document.getElementById('train-selected-person-id').value = '';
+            document.getElementById('train-search-person').value = '';
+            document.getElementById('train-new-name').value = '';
+            document.getElementById('train-new-code').value = '';
+            document.getElementById('train-new-dept').value = '';
+            document.getElementById('train-new-voice').value = '';
+            document.getElementById('train-update-logs').checked = true;
+
+            await loadKnownPersonsList();
+            switchTrainMode(knownPersonsList.length > 0 ? 'existing' : 'new');
+            document.getElementById('train-person-modal').classList.remove('hidden');
+        }
+
+        function closeTrainPersonModal() {
+            document.getElementById('train-person-modal').classList.add('hidden');
+        }
+
+        function switchTrainMode(mode) {
+            trainMode = mode;
+            const exBtn = document.getElementById('train-mode-existing-btn');
+            const newBtn = document.getElementById('train-mode-new-btn');
+            const exPanel = document.getElementById('train-panel-existing');
+            const newPanel = document.getElementById('train-panel-new');
+            if (exPanel) exPanel.classList.toggle('hidden', mode !== 'existing');
+            if (newPanel) newPanel.classList.toggle('hidden', mode !== 'new');
+            if (exBtn && newBtn) {
+                if (mode === 'existing') {
+                    exBtn.className = "flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-cyan-600 text-white shadow transition-all";
+                    newBtn.className = "flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-slate-900 text-slate-400 border border-slate-700 hover:text-white transition-all";
+                } else {
+                    newBtn.className = "flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow transition-all";
+                    exBtn.className = "flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-slate-900 text-slate-400 border border-slate-700 hover:text-white transition-all";
+                }
+            }
+        }
+
+        function selectTrainPerson(id) {
+            document.getElementById('train-selected-person-id').value = String(id);
+            renderTrainPersonSelectList();
+        }
+
+        function renderTrainPersonSelectList() {
+            const listEl = document.getElementById('train-person-select-list');
+            if (!listEl) return;
+            const q = (document.getElementById('train-search-person')?.value || '').trim().toLowerCase();
+            const selId = parseInt(document.getElementById('train-selected-person-id')?.value || '0', 10);
+            const filtered = (knownPersonsList || []).filter(p => {
+                if (!q) return true;
+                return (p.full_name || '').toLowerCase().includes(q)
+                    || (p.person_code || '').toLowerCase().includes(q)
+                    || (p.department || '').toLowerCase().includes(q);
+            });
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<div class="p-3 text-center text-xs text-slate-400">Không tìm thấy trong danh bạ — chuyển sang tab <b>Gõ Tên Mới Trực Tiếp</b> để thêm mới ngay.</div>`;
+                return;
+            }
+            listEl.innerHTML = filtered.map(p => {
+                const isSel = p.id === selId;
+                return `
+                    <div onclick="selectTrainPerson(${p.id})" class="p-2 rounded-lg border cursor-pointer flex items-center justify-between transition-all ${isSel ? 'bg-cyan-600/20 border-cyan-500 text-white' : 'bg-slate-900/80 border-slate-800 hover:border-slate-600 text-slate-300'}">
+                        <div class="flex items-center space-x-2.5 min-w-0">
+                            ${p.avatar_path ? `<img src="${p.avatar_path}" class="w-8 h-8 rounded-lg object-cover border border-slate-700">` : `<div class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center text-xs text-slate-400"><i class="fa-solid fa-user"></i></div>`}
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold truncate">${p.full_name}</div>
+                                <div class="text-[10px] text-slate-400">${p.person_code || ''} ${p.department ? '• ' + p.department : ''}</div>
+                            </div>
+                        </div>
+                        <span class="text-[10px] font-mono text-emerald-300 flex-shrink-0">${p.faces_count} mẫu mặt</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function handleTrainFromLogsSubmit(e) {
+            e.preventDefault();
+            if (!trainLogIds.length) return;
+            const selectedId = parseInt(document.getElementById('train-selected-person-id')?.value || '0', 10);
+            const newName = document.getElementById('train-new-name')?.value.trim() || '';
+
+            if (trainMode === 'existing' && !selectedId) {
+                showToast("Vui lòng chọn 1 người trong danh sách (hoặc chuyển sang tab Gõ Tên Mới)!", "warning");
+                return;
+            }
+            if (trainMode === 'new' && !newName) {
+                showToast("Vui lòng gõ Họ tên người mới!", "warning");
+                return;
+            }
+
+            const payload = {
+                log_ids: trainLogIds,
+                person_id: trainMode === 'existing' ? selectedId : null,
+                new_person_name: trainMode === 'new' ? newName : null,
+                person_code: trainMode === 'new' ? (document.getElementById('train-new-code')?.value.trim() || null) : null,
+                department: trainMode === 'new' ? (document.getElementById('train-new-dept')?.value.trim() || null) : null,
+                custom_voice_text: trainMode === 'new' ? (document.getElementById('train-new-voice')?.value.trim() || null) : null,
+                update_existing_logs: document.getElementById('train-update-logs')?.checked !== false,
+            };
+
+            const btn = document.getElementById('train-submit-btn');
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch('/api/v1/known-persons/train-from-logs', {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) {
+                    showToast(`✅ ${data.message}`, "success", 6000);
+                    closeTrainPersonModal();
+                    deselectAllPersonLogs();
+                    await loadKnownPersonsList();
+                    await fetchPersonHistoryLogs(currentPersonHistoryPage || 1);
+                    await loadRecentDashboardPersonLogs();
+                } else {
+                    showToast("Lỗi: " + (data.detail || "Không thể ghi nhớ/train"), "error");
+                }
+            } finally {
+                if (btn) btn.disabled = false;
+            }
         }
 
         // Khởi tạo ứng dụng
@@ -9169,8 +11490,11 @@
             if (isAuthenticated) {
                 loadSearchShortcuts();
                 loadActionGroupsList();
+                loadPersonEventTypesList();
+                loadPersonMonitoringEventsDropdown();
                 loadCameras();
                 loadRecentDashboardLogs();
+                loadRecentDashboardPersonLogs();
                 initWebSocket();
                 if (typeof updateWebhookHeaderStatus === 'function') {
                     updateWebhookHeaderStatus();

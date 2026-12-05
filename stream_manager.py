@@ -9,7 +9,7 @@ if hasattr(cv2, "utils") and hasattr(cv2.utils, "logging"):
     cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_SILENT)
 import numpy as np
 
-from typing import Dict, Optional
+from typing import Any, Dict, List, Optional
 from datetime import datetime
 
 from database import SessionLocal
@@ -18,6 +18,7 @@ from ai_pipeline import AIPipelineEngine
 from disk_worker import AsyncDiskWorker
 from video_recorder import video_recorder_manager
 from event_video_manager import event_video_manager
+from person_schedule_manager import person_schedule_manager
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +55,12 @@ class CameraThread(threading.Thread):
         disk_worker: AsyncDiskWorker, 
         detection_zone: Optional[str] = None,
         camera_function: str = "ANPR",
-        is_recording: bool = False
+        is_recording: bool = False,
+        person_in_direction: str = "TOP_TO_BOTTOM",
+        person_direction_filter: str = "BOTH",
+        person_cooldown_seconds: int = 15,
+        person_identify_enabled: bool = False,
+        person_event_type_ids: Optional[List[int]] = None,
     ):
         super().__init__(daemon=True)
         self.camera_id = camera_id
@@ -66,6 +72,13 @@ class CameraThread(threading.Thread):
         self.detection_zone = detection_zone
         self.camera_function = camera_function or "ANPR"
         self.is_recording = bool(is_recording)
+        self.person_in_direction = person_in_direction or "TOP_TO_BOTTOM"
+        self.person_direction_filter = person_direction_filter or "BOTH"
+        self.person_cooldown_seconds = max(1, int(person_cooldown_seconds if person_cooldown_seconds is not None else 15))
+        self.person_identify_enabled = bool(person_identify_enabled)
+        self.person_event_type_ids: List[int] = list(person_event_type_ids or [])
+        self._last_person_active: Optional[bool] = None
+        self._active_person_event: Optional[Dict[str, Any]] = None
         self.stop_requested = threading.Event()
         self.latest_frame: Optional[np.ndarray] = self._generate_connecting_frame()
         self.frame_lock = threading.Lock()
@@ -107,22 +120,40 @@ class CameraThread(threading.Thread):
         self.detection_zone = new_zone
         logger.info(f"[{self.camera_name}] Updated detection zone ROI: {new_zone}")
 
+    def set_person_event_type_ids(self, event_type_ids: Optional[List[int]]):
+        """Cập nhật danh sách loại sự kiện giám sát người tức thì"""
+        self.person_event_type_ids = list(event_type_ids or [])
+        self._last_person_active = None
+        logger.info(f"[{self.camera_name}] Updated person_event_type_ids: {self.person_event_type_ids}")
+
     def update_runtime_config(
         self, 
         camera_name: str, 
         target_fps: int, 
         camera_function: str, 
         detection_zone: Optional[str] = None,
-        is_recording: bool = False
+        is_recording: bool = False,
+        person_in_direction: str = "TOP_TO_BOTTOM",
+        person_direction_filter: str = "BOTH",
+        person_cooldown_seconds: int = 15,
+        person_identify_enabled: bool = False,
+        person_event_type_ids: Optional[List[int]] = None,
     ):
         """Cập nhật cấu hình runtime tức thì mà không cần khởi động lại kết nối RTSP/OpenCV"""
         self.camera_name = camera_name
         self.target_fps = target_fps if target_fps > 0 else 6
         self.camera_function = camera_function or "ANPR"
         self.detection_zone = detection_zone
+        self.person_in_direction = person_in_direction or "TOP_TO_BOTTOM"
+        self.person_direction_filter = person_direction_filter or "BOTH"
+        self.person_cooldown_seconds = max(1, int(person_cooldown_seconds if person_cooldown_seconds is not None else 15))
+        self.person_identify_enabled = bool(person_identify_enabled)
+        if person_event_type_ids is not None:
+            self.person_event_type_ids = list(person_event_type_ids)
+        self._last_person_active = None
         self.set_recording_state(is_recording)
         event_video_manager.init_camera_buffer(self.camera_id, self.target_fps)
-        logger.info(f"[{self.camera_name}] Hot-reloaded runtime config: FPS={self.target_fps}, Func={self.camera_function}, Rec={self.is_recording}, ZoneROI={self.detection_zone}")
+        logger.info(f"[{self.camera_name}] Hot-reloaded runtime config: FPS={self.target_fps}, Func={self.camera_function}, Rec={self.is_recording}, EventTypes={self.person_event_type_ids}")
 
     def _grabber_loop(self):
         """
@@ -204,32 +235,59 @@ class CameraThread(threading.Thread):
                 time.sleep(2.5)
 
     def _draw_zone_overlay(self, frame: np.ndarray) -> np.ndarray:
-        """Vẽ lớp phủ vùng khoanh ROI (Detection Zone) màu xanh neon trực quan lên video live (tối ưu blend ROI cục bộ)"""
-        if not self.detection_zone or self.camera_function == CameraFunctionEnum.SURVEILLANCE.value:
+        """Vẽ lớp phủ vùng khoanh ROI (Detection Zone) & trạng thái lịch sự kiện người lên video live"""
+        if self.camera_function == CameraFunctionEnum.SURVEILLANCE.value:
             return frame
-        try:
-            from ai_pipeline import parse_detection_zone
-            h, w = frame.shape[:2]
-            pts = parse_detection_zone(self.detection_zone, w, h)
-            if pts is not None and len(pts) >= 3:
-                x_min = max(0, int(np.min(pts[:, 0])))
-                y_min = max(0, int(np.min(pts[:, 1])))
-                x_max = min(w, int(np.max(pts[:, 0])))
-                y_max = min(h, int(np.max(pts[:, 1])))
-                if x_max > x_min and y_max > y_min:
-                    sub_roi = frame[y_min:y_max, x_min:x_max]
-                    sub_overlay = sub_roi.copy()
-                    sub_pts = pts - np.array([x_min, y_min])
-                    cv2.fillPoly(sub_overlay, [sub_pts], (0, 200, 80))
-                    cv2.addWeighted(sub_overlay, 0.20, sub_roi, 0.80, 0, sub_roi)
-                cv2.polylines(frame, [pts], isClosed=True, color=(0, 255, 128), thickness=2)
-                for p in pts:
-                    cv2.circle(frame, (int(p[0]), int(p[1])), 4, (255, 255, 255), -1)
-                top_pt = pts[0]
-                cv2.putText(frame, "VUNG KHOANH ROI", (max(10, int(top_pt[0])), max(25, int(top_pt[1]) - 8)),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.48, (0, 255, 128), 1, cv2.LINE_AA)
-        except Exception:
-            pass
+
+        # Vẽ vùng ROI nếu có
+        if self.detection_zone:
+            try:
+                from ai_pipeline import parse_detection_zone
+                h, w = frame.shape[:2]
+                pts = parse_detection_zone(self.detection_zone, w, h)
+                if pts is not None and len(pts) >= 3:
+                    x_min = max(0, int(np.min(pts[:, 0])))
+                    y_min = max(0, int(np.min(pts[:, 1])))
+                    x_max = min(w, int(np.max(pts[:, 0])))
+                    y_max = min(h, int(np.max(pts[:, 1])))
+                    if x_max > x_min and y_max > y_min:
+                        sub_roi = frame[y_min:y_max, x_min:x_max]
+                        sub_overlay = sub_roi.copy()
+                        sub_pts = pts - np.array([x_min, y_min])
+                        cv2.fillPoly(sub_overlay, [sub_pts], (0, 200, 80))
+                        cv2.addWeighted(sub_overlay, 0.20, sub_roi, 0.80, 0, sub_roi)
+                    cv2.polylines(frame, [pts], isClosed=True, color=(0, 255, 128), thickness=2)
+                    for p in pts:
+                        cv2.circle(frame, (int(p[0]), int(p[1])), 4, (255, 255, 255), -1)
+                    top_pt = pts[0]
+                    cv2.putText(frame, "VUNG KHOANH ROI", (max(10, int(top_pt[0])), max(25, int(top_pt[1]) - 8)),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.48, (0, 255, 128), 1, cv2.LINE_AA)
+            except Exception:
+                pass
+
+        # Vẽ trạng thái Lịch Sự Kiện Giám Sát Người (nếu camera có gán loại sự kiện)
+        if self.person_event_type_ids and self.camera_function in (
+            CameraFunctionEnum.PERSON_DETECTION.value,
+            CameraFunctionEnum.PERSON_PRESENCE.value,
+            CameraFunctionEnum.ANPR_AND_PERSON.value,
+        ):
+            try:
+                if self._last_person_active is False:
+                    label = "TAM DUNG QUET NGUOI (NGOAI LICH SU KIEN)"
+                    bg_color = (30, 60, 120)
+                    txt_color = (120, 210, 255)
+                elif self._active_person_event:
+                    ev_title = strip_accents(self._active_person_event.get("title") or "")[:36]
+                    label = f"SU KIEN: {ev_title}"
+                    bg_color = (20, 90, 40)
+                    txt_color = (120, 255, 170)
+                else:
+                    label = ""
+                if label:
+                    cv2.rectangle(frame, (10, 10), (min(frame.shape[1] - 10, 18 + len(label) * 8), 34), bg_color, -1)
+                    cv2.putText(frame, label, (16, 27), cv2.FONT_HERSHEY_SIMPLEX, 0.44, txt_color, 1, cv2.LINE_AA)
+            except Exception:
+                pass
         return frame
 
     def _generate_connecting_frame(self) -> np.ndarray:
@@ -241,7 +299,16 @@ class CameraThread(threading.Thread):
         now_str = time.strftime("%Y-%m-%d %H:%M:%S")
         ascii_name = strip_accents(self.camera_name)
 
-        func_badge = "QUAN SAT (CCTV)" if self.camera_function == "SURVEILLANCE" else "DOC BIEN SO (ANPR)"
+        if self.camera_function == "SURVEILLANCE":
+            func_badge = "QUAN SAT (CCTV)"
+        elif self.camera_function == "PERSON_DETECTION":
+            func_badge = "NHAN DIEN NGUOI"
+        elif self.camera_function == "PERSON_PRESENCE":
+            func_badge = "PHAT HIEN NGUOI"
+        elif self.camera_function == "ANPR_AND_PERSON":
+            func_badge = "BIEN SO + NGUOI"
+        else:
+            func_badge = "DOC BIEN SO (ANPR)"
         cv2.putText(img, f"CAMERA - {ascii_name} [{func_badge}]", (60, 45), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2)
         cv2.putText(img, "DANG KET NOI LUONG RTSP...", (30, 120), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 200, 50), 2)
         cv2.putText(img, "Vui long cho 3 - 5 giay de nap hinh anh...", (30, 170), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (200, 200, 200), 1)
@@ -307,22 +374,83 @@ class CameraThread(threading.Thread):
             with self.frame_lock:
                 self.latest_frame = display_frame
 
-            # 3. AI Nhận dạng biển số (chỉ chạy cho ANPR camera)
-            if self.camera_function == CameraFunctionEnum.ANPR.value or self.camera_function == "ANPR":
+            # 3. AI Nhận dạng biển số xe & Phát hiện người
+            ai_modes = (
+                CameraFunctionEnum.ANPR.value,
+                CameraFunctionEnum.PERSON_DETECTION.value,
+                CameraFunctionEnum.PERSON_PRESENCE.value,
+                CameraFunctionEnum.ANPR_AND_PERSON.value,
+            )
+            if self.camera_function in ai_modes:
                 if loop_start - last_processed_time >= frame_interval:
                     last_processed_time = loop_start
-                    event = self.ai_engine.process_frame(self.camera_id, raw_frame, detection_zone=self.detection_zone)
-                    if event:
-                        event_token = f"evt_{self.camera_id}_{int(time.time() * 1000)}"
-                        event["event_token"] = event_token
-                        rel_video = event_video_manager.trigger_event_clip(
-                            camera_id=self.camera_id,
-                            event_token=event_token,
-                            plate_number=event.get("plate_number", "UNKNOWN"),
-                            detected_at=datetime.now()
+
+                    # Kiểm tra Lịch Sự Kiện Giám Sát Người (nếu camera thuộc chế độ có nhận diện người)
+                    effective_function = self.camera_function
+                    active_person_event = None
+                    if self.camera_function in (
+                        CameraFunctionEnum.PERSON_DETECTION.value,
+                        CameraFunctionEnum.PERSON_PRESENCE.value,
+                        CameraFunctionEnum.ANPR_AND_PERSON.value,
+                    ):
+                        person_active, active_person_event = person_schedule_manager.get_active_event(
+                            self.person_event_type_ids
                         )
-                        event["expected_video_path"] = rel_video
-                        self.disk_worker.enqueue_event(event)
+                        self._active_person_event = active_person_event
+                        if self._last_person_active is True and not person_active:
+                            self.ai_engine.reset_person_tracker(self.camera_id)
+                            logger.info(f"[{self.camera_name}] Ngoài khung giờ sự kiện -> Tạm dừng nhận diện người (chỉ xem live).")
+                        elif self._last_person_active is False and person_active:
+                            ev_name = active_person_event.get("title") if active_person_event else "24/7"
+                            logger.info(f"[{self.camera_name}] Kích hoạt nhận diện người theo lịch: {ev_name}")
+                        self._last_person_active = person_active
+
+                        if not person_active:
+                            if self.camera_function == CameraFunctionEnum.ANPR_AND_PERSON.value:
+                                effective_function = CameraFunctionEnum.ANPR.value
+                            else:
+                                effective_function = None
+
+                    if effective_function:
+                        events = self.ai_engine.process_frame_events(
+                            camera_id=self.camera_id,
+                            frame=raw_frame,
+                            detection_zone=self.detection_zone,
+                            camera_function=effective_function,
+                            person_in_direction=self.person_in_direction,
+                            person_direction_filter=self.person_direction_filter,
+                            person_cooldown_seconds=self.person_cooldown_seconds,
+                            person_identify_enabled=self.person_identify_enabled,
+                        )
+                        for idx_ev, event in enumerate(events):
+                            cat = event.get("event_category", "VEHICLE")
+                            if cat == "PERSON":
+                                event_token = f"evt_per_{self.camera_id}_{int(time.time() * 1000)}_{idx_ev}"
+                                event["event_token"] = event_token
+                                if active_person_event:
+                                    event["monitoring_event_id"] = active_person_event.get("id")
+                                    event["monitoring_event_title"] = active_person_event.get("title")
+                                rel_video = event_video_manager.trigger_event_clip(
+                                    camera_id=self.camera_id,
+                                    event_token=event_token,
+                                    plate_number=f"PERSON_{event.get('direction', 'APPEAR')}",
+                                    detected_at=datetime.now(),
+                                    log_type="person",
+                                )
+                                event["expected_video_path"] = rel_video
+                                self.disk_worker.enqueue_event(event)
+                            else:
+                                event_token = f"evt_veh_{self.camera_id}_{int(time.time() * 1000)}_{idx_ev}"
+                                event["event_token"] = event_token
+                                rel_video = event_video_manager.trigger_event_clip(
+                                    camera_id=self.camera_id,
+                                    event_token=event_token,
+                                    plate_number=event.get("plate_number", "UNKNOWN"),
+                                    detected_at=datetime.now(),
+                                    log_type="vehicle",
+                                )
+                                event["expected_video_path"] = rel_video
+                                self.disk_worker.enqueue_event(event)
 
             # Điều tiết nhịp theo target_fps để CPU không chạy quá tải vô ích
             elapsed = time.time() - loop_start
@@ -412,7 +540,12 @@ class DynamicStreamManager:
                     target_fps=cam.target_fps, 
                     detection_zone=cam.detection_zone,
                     camera_function=cam.camera_function or "ANPR",
-                    is_recording=bool(cam.is_recording)
+                    is_recording=bool(cam.is_recording),
+                    person_in_direction=getattr(cam, "person_in_direction", None) or "TOP_TO_BOTTOM",
+                    person_direction_filter=getattr(cam, "person_direction_filter", None) or "BOTH",
+                    person_cooldown_seconds=cam.person_cooldown_seconds if getattr(cam, "person_cooldown_seconds", None) is not None else 15,
+                    person_identify_enabled=bool(getattr(cam, "person_identify_enabled", False)),
+                    person_event_type_ids=[et.id for et in (getattr(cam, "person_event_types", None) or [])],
                 )
         finally:
             db.close()
@@ -425,7 +558,12 @@ class DynamicStreamManager:
         target_fps: int, 
         detection_zone: Optional[str] = None,
         camera_function: str = "ANPR",
-        is_recording: bool = False
+        is_recording: bool = False,
+        person_in_direction: str = "TOP_TO_BOTTOM",
+        person_direction_filter: str = "BOTH",
+        person_cooldown_seconds: int = 15,
+        person_identify_enabled: bool = False,
+        person_event_type_ids: Optional[List[int]] = None,
     ):
         with self.lock:
             if camera_id in self.threads:
@@ -440,7 +578,12 @@ class DynamicStreamManager:
                 disk_worker=self.disk_worker,
                 detection_zone=detection_zone,
                 camera_function=camera_function,
-                is_recording=is_recording
+                is_recording=is_recording,
+                person_in_direction=person_in_direction,
+                person_direction_filter=person_direction_filter,
+                person_cooldown_seconds=person_cooldown_seconds,
+                person_identify_enabled=person_identify_enabled,
+                person_event_type_ids=person_event_type_ids,
             )
             self.threads[camera_id] = thread
             thread.start()
@@ -454,7 +597,12 @@ class DynamicStreamManager:
         detection_zone: Optional[str] = None,
         camera_function: str = "ANPR",
         is_active: bool = True,
-        is_recording: bool = False
+        is_recording: bool = False,
+        person_in_direction: str = "TOP_TO_BOTTOM",
+        person_direction_filter: str = "BOTH",
+        person_cooldown_seconds: int = 15,
+        person_identify_enabled: bool = False,
+        person_event_type_ids: Optional[List[int]] = None,
     ):
         """Cập nhật thông tin camera: hot-reload nếu rtsp_url không đổi, hoặc khởi động lại trong background"""
         with self.lock:
@@ -471,7 +619,12 @@ class DynamicStreamManager:
                     target_fps=target_fps,
                     camera_function=camera_function,
                     detection_zone=detection_zone,
-                    is_recording=is_recording
+                    is_recording=is_recording,
+                    person_in_direction=person_in_direction,
+                    person_direction_filter=person_direction_filter,
+                    person_cooldown_seconds=person_cooldown_seconds,
+                    person_identify_enabled=person_identify_enabled,
+                    person_event_type_ids=person_event_type_ids,
                 )
                 return
 
@@ -484,9 +637,20 @@ class DynamicStreamManager:
                 target_fps=target_fps,
                 detection_zone=detection_zone,
                 camera_function=camera_function,
-                is_recording=is_recording
+                is_recording=is_recording,
+                person_in_direction=person_in_direction,
+                person_direction_filter=person_direction_filter,
+                person_cooldown_seconds=person_cooldown_seconds,
+                person_identify_enabled=person_identify_enabled,
+                person_event_type_ids=person_event_type_ids,
             )
         threading.Thread(target=_restart_bg, daemon=True).start()
+
+    def update_camera_person_event_types(self, camera_id: int, event_type_ids: List[int]):
+        with self.lock:
+            thread = self.threads.get(camera_id)
+            if thread and thread.is_alive():
+                thread.set_person_event_type_ids(event_type_ids)
 
     def set_camera_recording(self, camera_id: int, is_recording: bool):
         """Bật/Tắt chế độ ghi hình cho camera đang chạy"""

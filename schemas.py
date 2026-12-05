@@ -43,6 +43,82 @@ class ActionGroupResponse(ActionGroupBase):
 
     model_config = ConfigDict(from_attributes=True)
 
+
+
+
+# ==========================================
+# 13. Known Person & Face Recognition Schemas
+# ==========================================
+class KnownPersonFaceResponse(BaseModel):
+    id: int
+    person_id: int
+    image_path: str
+    face_score: float = 0.0
+    source: str = "upload"
+    source_log_id: Optional[int] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class KnownPersonBase(BaseModel):
+    person_code: Optional[str] = None
+    full_name: str
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: bool = True
+
+
+class KnownPersonCreate(KnownPersonBase):
+    pass
+
+
+class KnownPersonUpdate(BaseModel):
+    person_code: Optional[str] = None
+    full_name: Optional[str] = None
+    department: Optional[str] = None
+    group_type: Optional[str] = None
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class KnownPersonResponse(KnownPersonBase):
+    id: int
+    avatar_path: Optional[str] = None
+    faces_count: int = 0
+    appearance_cache_count: int = 0
+    faces: List[KnownPersonFaceResponse] = []
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TrainFromLogsRequest(BaseModel):
+    log_ids: List[int]
+    person_id: Optional[int] = None
+    new_person_name: Optional[str] = None
+    person_code: Optional[str] = None
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    update_existing_logs: bool = True
+
+
+class TrainFromLogsResponse(BaseModel):
+    person_id: int
+    full_name: str
+    person_code: Optional[str] = None
+    created_new_person: bool = False
+    faces_trained: int = 0
+    appearance_cached: int = 0
+    logs_updated: int = 0
+    message: str
+
+
 class ActionGroupTestRequest(BaseModel):
     plate_number: str = "51A-12345"
     vehicle_view: str = "front"
@@ -80,6 +156,12 @@ class CameraBase(BaseModel):
     traffic_direction: Optional[str] = "TWO_WAY" # TWO_WAY, OUT_FRONT_ONLY, IN_FRONT_ONLY, OUT_ALL, IN_ALL
     detection_zone: Optional[str] = None
     webhook_events: Optional[str] = "CREATE,UPDATE"
+    person_cooldown_seconds: int = 15
+    person_alert_enabled: bool = True
+    person_in_direction: str = "TOP_TO_BOTTOM"
+    person_direction_filter: str = "BOTH"
+    person_identify_enabled: bool = False
+    person_event_type_ids: List[int] = []
 
 class CameraCreate(CameraBase):
     pass
@@ -101,16 +183,99 @@ class CameraUpdate(BaseModel):
     traffic_direction: Optional[str] = None
     detection_zone: Optional[str] = None
     webhook_events: Optional[str] = None
+    person_cooldown_seconds: Optional[int] = None
+    person_alert_enabled: Optional[bool] = None
+    person_in_direction: Optional[str] = None
+    person_direction_filter: Optional[str] = None
+    person_identify_enabled: Optional[bool] = None
+    person_event_type_ids: Optional[List[int]] = None
 
 class CameraResponse(CameraBase):
     id: int
     action_group_name: Optional[str] = None
     action_group_front_name: Optional[str] = None
     action_group_rear_name: Optional[str] = None
+    person_event_types: List[Dict[str, Any]] = []
     created_at: datetime
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+
+
+# ==========================================
+# 13. Known Person & Face Recognition Schemas
+# ==========================================
+class KnownPersonFaceResponse(BaseModel):
+    id: int
+    person_id: int
+    image_path: str
+    face_score: float = 0.0
+    source: str = "upload"
+    source_log_id: Optional[int] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class KnownPersonBase(BaseModel):
+    person_code: Optional[str] = None
+    full_name: str
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: bool = True
+
+
+class KnownPersonCreate(KnownPersonBase):
+    pass
+
+
+class KnownPersonUpdate(BaseModel):
+    person_code: Optional[str] = None
+    full_name: Optional[str] = None
+    department: Optional[str] = None
+    group_type: Optional[str] = None
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class KnownPersonResponse(KnownPersonBase):
+    id: int
+    avatar_path: Optional[str] = None
+    faces_count: int = 0
+    appearance_cache_count: int = 0
+    faces: List[KnownPersonFaceResponse] = []
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TrainFromLogsRequest(BaseModel):
+    log_ids: List[int]
+    person_id: Optional[int] = None
+    new_person_name: Optional[str] = None
+    person_code: Optional[str] = None
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    update_existing_logs: bool = True
+
+
+class TrainFromLogsResponse(BaseModel):
+    person_id: int
+    full_name: str
+    person_code: Optional[str] = None
+    created_new_person: bool = False
+    faces_trained: int = 0
+    appearance_cached: int = 0
+    logs_updated: int = 0
+    message: str
+
 
 class CameraReorderItem(BaseModel):
     id: int
@@ -193,6 +358,46 @@ class RecaptureImageRequest(BaseModel):
     full_image_base64: str
     crop_box: Optional[CropBoxCoords] = None
 
+
+# ==========================================
+# 3B. Person Detection Log Schemas (Sự kiện phát hiện người)
+# ==========================================
+class PersonLogBase(BaseModel):
+    camera_id: int
+    person_count: int = 1
+    direction: str = "APPEAR"
+    confidence_score: float = 0.0
+    image_full_path: str
+    image_crop_path: str
+    video_path: Optional[str] = None
+    zone_code: Optional[str] = None
+    alert_level: str = "warning"
+    summary: Optional[str] = None
+    monitoring_event_id: Optional[int] = None
+    monitoring_event_title: Optional[str] = None
+    known_person_id: Optional[int] = None
+    person_name: Optional[str] = None
+    person_code: Optional[str] = None
+    identity_score: Optional[float] = None
+    identify_method: Optional[str] = None
+    image_face_path: Optional[str] = None
+    is_deleted: bool = False
+    deleted_at: Optional[datetime] = None
+    deleted_by: Optional[str] = None
+
+class PersonLogResponse(PersonLogBase):
+    id: int
+    detected_at: datetime
+    camera_name: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+class PaginatedPersonLogs(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    items: List[PersonLogResponse]
+
 # ==========================================
 # 4. Device Token Schemas (FCM Push Notification)
 # ==========================================
@@ -212,6 +417,82 @@ class DeviceTokenResponse(BaseModel):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+
+
+# ==========================================
+# 13. Known Person & Face Recognition Schemas
+# ==========================================
+class KnownPersonFaceResponse(BaseModel):
+    id: int
+    person_id: int
+    image_path: str
+    face_score: float = 0.0
+    source: str = "upload"
+    source_log_id: Optional[int] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class KnownPersonBase(BaseModel):
+    person_code: Optional[str] = None
+    full_name: str
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: bool = True
+
+
+class KnownPersonCreate(KnownPersonBase):
+    pass
+
+
+class KnownPersonUpdate(BaseModel):
+    person_code: Optional[str] = None
+    full_name: Optional[str] = None
+    department: Optional[str] = None
+    group_type: Optional[str] = None
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class KnownPersonResponse(KnownPersonBase):
+    id: int
+    avatar_path: Optional[str] = None
+    faces_count: int = 0
+    appearance_cache_count: int = 0
+    faces: List[KnownPersonFaceResponse] = []
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TrainFromLogsRequest(BaseModel):
+    log_ids: List[int]
+    person_id: Optional[int] = None
+    new_person_name: Optional[str] = None
+    person_code: Optional[str] = None
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    update_existing_logs: bool = True
+
+
+class TrainFromLogsResponse(BaseModel):
+    person_id: int
+    full_name: str
+    person_code: Optional[str] = None
+    created_new_person: bool = False
+    faces_trained: int = 0
+    appearance_cached: int = 0
+    logs_updated: int = 0
+    message: str
+
 
 class DeviceTestPushRequest(BaseModel):
     title: str = "Thử nghiệm Thông báo ANPR"
@@ -396,6 +677,82 @@ class UserResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
+
+
+# ==========================================
+# 13. Known Person & Face Recognition Schemas
+# ==========================================
+class KnownPersonFaceResponse(BaseModel):
+    id: int
+    person_id: int
+    image_path: str
+    face_score: float = 0.0
+    source: str = "upload"
+    source_log_id: Optional[int] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class KnownPersonBase(BaseModel):
+    person_code: Optional[str] = None
+    full_name: str
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: bool = True
+
+
+class KnownPersonCreate(KnownPersonBase):
+    pass
+
+
+class KnownPersonUpdate(BaseModel):
+    person_code: Optional[str] = None
+    full_name: Optional[str] = None
+    department: Optional[str] = None
+    group_type: Optional[str] = None
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class KnownPersonResponse(KnownPersonBase):
+    id: int
+    avatar_path: Optional[str] = None
+    faces_count: int = 0
+    appearance_cache_count: int = 0
+    faces: List[KnownPersonFaceResponse] = []
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TrainFromLogsRequest(BaseModel):
+    log_ids: List[int]
+    person_id: Optional[int] = None
+    new_person_name: Optional[str] = None
+    person_code: Optional[str] = None
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    update_existing_logs: bool = True
+
+
+class TrainFromLogsResponse(BaseModel):
+    person_id: int
+    full_name: str
+    person_code: Optional[str] = None
+    created_new_person: bool = False
+    faces_trained: int = 0
+    appearance_cached: int = 0
+    logs_updated: int = 0
+    message: str
+
+
 # ==========================================
 # 7. Webhook Sync Queue & Health Check Schemas
 # ==========================================
@@ -496,4 +853,381 @@ class SearchShortcutResponse(SearchShortcutBase):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+
+
+# ==========================================
+# 13. Known Person & Face Recognition Schemas
+# ==========================================
+class KnownPersonFaceResponse(BaseModel):
+    id: int
+    person_id: int
+    image_path: str
+    face_score: float = 0.0
+    source: str = "upload"
+    source_log_id: Optional[int] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class KnownPersonBase(BaseModel):
+    person_code: Optional[str] = None
+    full_name: str
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: bool = True
+
+
+class KnownPersonCreate(KnownPersonBase):
+    pass
+
+
+class KnownPersonUpdate(BaseModel):
+    person_code: Optional[str] = None
+    full_name: Optional[str] = None
+    department: Optional[str] = None
+    group_type: Optional[str] = None
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class KnownPersonResponse(KnownPersonBase):
+    id: int
+    avatar_path: Optional[str] = None
+    faces_count: int = 0
+    appearance_cache_count: int = 0
+    faces: List[KnownPersonFaceResponse] = []
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TrainFromLogsRequest(BaseModel):
+    log_ids: List[int]
+    person_id: Optional[int] = None
+    new_person_name: Optional[str] = None
+    person_code: Optional[str] = None
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    update_existing_logs: bool = True
+
+
+class TrainFromLogsResponse(BaseModel):
+    person_id: int
+    full_name: str
+    person_code: Optional[str] = None
+    created_new_person: bool = False
+    faces_trained: int = 0
+    appearance_cached: int = 0
+    logs_updated: int = 0
+    message: str
+
+
+
+# ==========================================
+# 12. Person Monitoring Event Type & Schedule Schemas
+# ==========================================
+class PersonEventTypeBase(BaseModel):
+    code: Optional[str] = None
+    name: str
+    description: Optional[str] = None
+    color: str = "amber"
+    is_active: bool = True
+
+class PersonEventTypeCreate(PersonEventTypeBase):
+    pass
+
+class PersonEventTypeUpdate(BaseModel):
+    code: Optional[str] = None
+    name: Optional[str] = None
+    description: Optional[str] = None
+    color: Optional[str] = None
+    is_active: Optional[bool] = None
+
+class PersonEventTypeResponse(BaseModel):
+    id: int
+    code: str
+    name: str
+    description: Optional[str] = None
+    color: str = "amber"
+    is_active: bool
+    events_count: int = 0
+    active_events_count: int = 0
+    cameras_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+
+
+# ==========================================
+# 13. Known Person & Face Recognition Schemas
+# ==========================================
+class KnownPersonFaceResponse(BaseModel):
+    id: int
+    person_id: int
+    image_path: str
+    face_score: float = 0.0
+    source: str = "upload"
+    source_log_id: Optional[int] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class KnownPersonBase(BaseModel):
+    person_code: Optional[str] = None
+    full_name: str
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: bool = True
+
+
+class KnownPersonCreate(KnownPersonBase):
+    pass
+
+
+class KnownPersonUpdate(BaseModel):
+    person_code: Optional[str] = None
+    full_name: Optional[str] = None
+    department: Optional[str] = None
+    group_type: Optional[str] = None
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class KnownPersonResponse(KnownPersonBase):
+    id: int
+    avatar_path: Optional[str] = None
+    faces_count: int = 0
+    appearance_cache_count: int = 0
+    faces: List[KnownPersonFaceResponse] = []
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TrainFromLogsRequest(BaseModel):
+    log_ids: List[int]
+    person_id: Optional[int] = None
+    new_person_name: Optional[str] = None
+    person_code: Optional[str] = None
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    update_existing_logs: bool = True
+
+
+class TrainFromLogsResponse(BaseModel):
+    person_id: int
+    full_name: str
+    person_code: Optional[str] = None
+    created_new_person: bool = False
+    faces_trained: int = 0
+    appearance_cached: int = 0
+    logs_updated: int = 0
+    message: str
+
+
+
+class PersonMonitoringEventBase(BaseModel):
+    event_type_id: int
+    title: str
+    summary: Optional[str] = None
+    start_time: datetime
+    end_time: datetime
+    note: Optional[str] = None
+    is_active: bool = True
+
+class PersonMonitoringEventCreate(PersonMonitoringEventBase):
+    pass
+
+class PersonMonitoringEventUpdate(BaseModel):
+    event_type_id: Optional[int] = None
+    title: Optional[str] = None
+    summary: Optional[str] = None
+    start_time: Optional[datetime] = None
+    end_time: Optional[datetime] = None
+    note: Optional[str] = None
+    is_active: Optional[bool] = None
+
+class PersonMonitoringEventResponse(BaseModel):
+    id: int
+    event_type_id: int
+    event_type_name: Optional[str] = None
+    event_type_color: Optional[str] = None
+    title: str
+    summary: Optional[str] = None
+    start_time: datetime
+    end_time: datetime
+    note: Optional[str] = None
+    is_active: bool
+    status: str = "upcoming"  # active, upcoming, expired, disabled
+    created_by: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+
+
+
+# ==========================================
+# 13. Known Person & Face Recognition Schemas
+# ==========================================
+class KnownPersonFaceResponse(BaseModel):
+    id: int
+    person_id: int
+    image_path: str
+    face_score: float = 0.0
+    source: str = "upload"
+    source_log_id: Optional[int] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class KnownPersonBase(BaseModel):
+    person_code: Optional[str] = None
+    full_name: str
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: bool = True
+
+
+class KnownPersonCreate(KnownPersonBase):
+    pass
+
+
+class KnownPersonUpdate(BaseModel):
+    person_code: Optional[str] = None
+    full_name: Optional[str] = None
+    department: Optional[str] = None
+    group_type: Optional[str] = None
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class KnownPersonResponse(KnownPersonBase):
+    id: int
+    avatar_path: Optional[str] = None
+    faces_count: int = 0
+    appearance_cache_count: int = 0
+    faces: List[KnownPersonFaceResponse] = []
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TrainFromLogsRequest(BaseModel):
+    log_ids: List[int]
+    person_id: Optional[int] = None
+    new_person_name: Optional[str] = None
+    person_code: Optional[str] = None
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    update_existing_logs: bool = True
+
+
+class TrainFromLogsResponse(BaseModel):
+    person_id: int
+    full_name: str
+    person_code: Optional[str] = None
+    created_new_person: bool = False
+    faces_trained: int = 0
+    appearance_cached: int = 0
+    logs_updated: int = 0
+    message: str
+
+# ==========================================
+# 13. Known Person & Face Recognition Schemas
+# ==========================================
+class KnownPersonFaceResponse(BaseModel):
+    id: int
+    person_id: int
+    image_path: str
+    face_score: float = 0.0
+    source: str = "upload"
+    source_log_id: Optional[int] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class KnownPersonBase(BaseModel):
+    person_code: Optional[str] = None
+    full_name: str
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: bool = True
+
+
+class KnownPersonCreate(KnownPersonBase):
+    pass
+
+
+class KnownPersonUpdate(BaseModel):
+    person_code: Optional[str] = None
+    full_name: Optional[str] = None
+    department: Optional[str] = None
+    group_type: Optional[str] = None
+    custom_voice_text: Optional[str] = None
+    note: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class KnownPersonResponse(KnownPersonBase):
+    id: int
+    avatar_path: Optional[str] = None
+    faces_count: int = 0
+    appearance_cache_count: int = 0
+    faces: List[KnownPersonFaceResponse] = []
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TrainFromLogsRequest(BaseModel):
+    log_ids: List[int]
+    person_id: Optional[int] = None
+    new_person_name: Optional[str] = None
+    person_code: Optional[str] = None
+    department: Optional[str] = None
+    group_type: str = "STAFF"
+    custom_voice_text: Optional[str] = None
+    update_existing_logs: bool = True
+
+
+class TrainFromLogsResponse(BaseModel):
+    person_id: int
+    full_name: str
+    person_code: Optional[str] = None
+    created_new_person: bool = False
+    faces_trained: int = 0
+    appearance_cached: int = 0
+    logs_updated: int = 0
+    message: str
+
 

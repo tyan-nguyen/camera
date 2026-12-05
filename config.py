@@ -33,6 +33,7 @@ class Settings:
     CAPTURES_DIR: str = os.path.join(STORAGE_DIR, "captures")
     RECORDINGS_DIR: str = os.path.join(STORAGE_DIR, "recordings")
     EXPORTS_DIR: str = os.path.join(STORAGE_DIR, "exports")
+    FACES_DIR: str = os.path.join(STORAGE_DIR, "faces")
 
     # AI Pipeline Settings
     YOLO_MODEL_PATH: str = os.path.join(BASE_DIR, "weights", "yolov8n_multitask.pt")
@@ -52,3 +53,4 @@ settings = Settings()
 os.makedirs(settings.CAPTURES_DIR, exist_ok=True)
 os.makedirs(settings.RECORDINGS_DIR, exist_ok=True)
 os.makedirs(settings.EXPORTS_DIR, exist_ok=True)
+os.makedirs(settings.FACES_DIR, exist_ok=True)

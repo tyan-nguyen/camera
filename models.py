@@ -15,8 +15,16 @@ class VehicleTypeEnum(str, enum.Enum):
     UNKNOWN = "unknown"
 
 class CameraFunctionEnum(str, enum.Enum):
-    ANPR = "ANPR"                   # Camera đọc biển số (thực hiện nhận dạng vào - ra)
-    SURVEILLANCE = "SURVEILLANCE"   # Camera quan sát (chỉ xem trực tiếp, không nhận dạng)
+    ANPR = "ANPR"                           # Camera đọc biển số (thực hiện nhận dạng vào - ra)
+    PERSON_DETECTION = "PERSON_DETECTION"   # Camera chuyên nhận diện người xuất hiện / ra vào cửa
+    PERSON_PRESENCE = "PERSON_PRESENCE"     # Camera chỉ phát hiện có người xuất hiện (không xét đi vào / đi ra)
+    ANPR_AND_PERSON = "ANPR_AND_PERSON"     # Camera kết hợp đọc biển số xe & nhận diện người (lưu 2 bảng riêng)
+    SURVEILLANCE = "SURVEILLANCE"           # Camera quan sát (chỉ xem trực tiếp, không nhận dạng)
+
+class PersonDirectionEnum(str, enum.Enum):
+    IN = "IN"             # Người đi vào cửa / vùng ROI
+    OUT = "OUT"           # Người đi ra cửa / vùng ROI
+    APPEAR = "APPEAR"     # Người xuất hiện / đứng trong vùng giám sát
 
 class TrafficDirectionEnum(str, enum.Enum):
     TWO_WAY = "TWO_WAY"                  # Cổng 1 Camera: Hai chiều tự động (Trước = Đi ra, Sau = Về bãi)
@@ -34,6 +42,54 @@ user_camera_permissions = Table(
     mysql_charset='utf8mb4',
     mysql_collate='utf8mb4_unicode_ci'
 )
+
+# Bảng liên kết nhiều - nhiều: Gán nhiều Loại Sự Kiện Giám Sát Người cho từng Camera
+camera_person_event_types = Table(
+    "camera_person_event_types",
+    Base.metadata,
+    Column("camera_id", Integer, ForeignKey("cameras.id", ondelete="CASCADE"), primary_key=True),
+    Column("event_type_id", Integer, ForeignKey("person_monitoring_event_types.id", ondelete="CASCADE"), primary_key=True),
+    mysql_charset='utf8mb4',
+    mysql_collate='utf8mb4_unicode_ci'
+)
+
+
+class PersonMonitoringEventType(Base):
+    """Loại sự kiện giám sát nhận diện người (VD: Thi sát hạch, Trực đêm kho, Giờ hành chính...)"""
+    __tablename__ = "person_monitoring_event_types"
+    __table_args__ = {'mysql_charset': 'utf8mb4', 'mysql_collate': 'utf8mb4_unicode_ci'}
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    code = Column(String(50), unique=True, index=True, nullable=False)
+    name = Column(String(150), nullable=False)
+    description = Column(String(500), nullable=True)
+    color = Column(String(20), default="amber", nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+    events = relationship("PersonMonitoringEvent", back_populates="event_type", cascade="all, delete-orphan")
+    cameras = relationship("Camera", secondary=camera_person_event_types, back_populates="person_event_types")
+
+
+class PersonMonitoringEvent(Base):
+    """Bảng danh sách sự kiện giám sát theo khung giờ cụ thể (Từ ngày giờ -> Đến ngày giờ)"""
+    __tablename__ = "person_monitoring_events"
+    __table_args__ = {'mysql_charset': 'utf8mb4', 'mysql_collate': 'utf8mb4_unicode_ci'}
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    event_type_id = Column(Integer, ForeignKey("person_monitoring_event_types.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(255), nullable=False)
+    summary = Column(Text, nullable=True)
+    start_time = Column(DateTime, nullable=False, index=True)
+    end_time = Column(DateTime, nullable=False, index=True)
+    note = Column(Text, nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_by = Column(String(100), nullable=True)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+    event_type = relationship("PersonMonitoringEventType", back_populates="events")
 
 class ActionGroup(Base):
     """Nhóm camera theo hành động: kiểm tra đăng ký lịch, kiểm tra thuê xe, kiểm tra lấy đơn..."""
@@ -88,6 +144,14 @@ class Camera(Base):
 
     detection_zone = Column(String(2000), nullable=True, default=None)  # JSON lưu danh sách các điểm polygon vùng khoanh ROI
     webhook_events = Column(String(100), default="CREATE,UPDATE")        # Danh sách sự kiện gửi webhook (CREATE,UPDATE,DELETE,RESTORE)
+
+    # 5. Cấu hình Nhận diện người xuất hiện & hướng đi qua cửa (ROI)
+    person_cooldown_seconds = Column(Integer, default=15, nullable=False)        # Thời gian nghỉ chống báo lặp liên tiếp (giây)
+    person_alert_enabled = Column(Boolean, default=True, nullable=False)         # Bật/Tắt âm thanh cảnh báo & Push FCM cho người
+    person_in_direction = Column(String(30), default="TOP_TO_BOTTOM", nullable=False) # TOP_TO_BOTTOM, BOTTOM_TO_TOP, LEFT_TO_RIGHT, RIGHT_TO_LEFT, ROI_ENTER_EXIT
+    person_direction_filter = Column(String(20), default="BOTH", nullable=False) # BOTH, IN_ONLY, OUT_ONLY
+    person_identify_enabled = Column(Boolean, default=False, nullable=False)     # Bật/Tắt nhận dạng danh tính & đọc tên người
+
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -95,7 +159,9 @@ class Camera(Base):
     action_group_front = relationship("ActionGroup", foreign_keys=[action_group_front_id])
     action_group_rear = relationship("ActionGroup", foreign_keys=[action_group_rear_id])
     logs = relationship("VehicleLog", back_populates="camera", cascade="all, delete-orphan")
+    person_logs = relationship("PersonLog", back_populates="camera", cascade="all, delete-orphan")
     users = relationship("User", secondary=user_camera_permissions, back_populates="allowed_cameras")
+    person_event_types = relationship("PersonMonitoringEventType", secondary=camera_person_event_types, back_populates="cameras")
     recordings = relationship("VideoRecording", back_populates="camera", cascade="all, delete-orphan")
     export_jobs = relationship("VideoExportJob", back_populates="camera", cascade="all, delete-orphan")
 
@@ -181,6 +247,41 @@ class VehicleLog(Base):
     sync_error = Column(Text, nullable=True)
 
     camera = relationship("Camera", back_populates="logs")
+
+
+class PersonLog(Base):
+    """Bảng lưu trữ độc lập lịch sử sự kiện phát hiện người xuất hiện / đi vào - đi ra cửa"""
+    __tablename__ = "person_logs"
+    __table_args__ = {'mysql_charset': 'utf8mb4', 'mysql_collate': 'utf8mb4_unicode_ci'}
+
+    id = Column(BigInteger, primary_key=True, index=True, autoincrement=True)
+    camera_id = Column(Integer, ForeignKey("cameras.id", ondelete="CASCADE"), nullable=False, index=True)
+    person_count = Column(Integer, default=1, nullable=False)
+    direction = Column(String(20), default=PersonDirectionEnum.APPEAR.value, index=True)  # IN, OUT, APPEAR
+    confidence_score = Column(Float, default=0.0)
+    image_full_path = Column(String(500), nullable=False)
+    image_crop_path = Column(String(500), nullable=False)
+    video_path = Column(String(500), nullable=True)
+
+    zone_code = Column(String(50), nullable=True, index=True)
+    alert_level = Column(String(20), default="warning")
+    summary = Column(String(250), nullable=True)
+    monitoring_event_id = Column(Integer, nullable=True, index=True)
+    monitoring_event_title = Column(String(255), nullable=True)
+    known_person_id = Column(Integer, nullable=True, index=True)
+    person_name = Column(String(150), nullable=True, index=True)
+    person_code = Column(String(50), nullable=True)
+    identity_score = Column(Float, nullable=True)
+    identify_method = Column(String(20), nullable=True)  # FACE, BODY_REID, UNKNOWN_FACE, NO_FACE, MANUAL
+    image_face_path = Column(String(500), nullable=True)
+    detected_at = Column(DateTime, default=datetime.now, index=True)
+
+    # Quản lý Xóa mềm & Thùng rác riêng cho sự kiện người
+    is_deleted = Column(Boolean, default=False, index=True)
+    deleted_at = Column(DateTime, nullable=True, index=True)
+    deleted_by = Column(String(100), nullable=True)
+
+    camera = relationship("Camera", back_populates="person_logs")
 
 class DeviceToken(Base):
     """Quản lý FCM Token thiết bị Android / iOS để nhận thông báo đẩy"""
@@ -291,6 +392,7 @@ class WebhookSyncQueue(Base):
     log = relationship("VehicleLog")
     camera = relationship("Camera")
 
+
 class SearchShortcut(Base):
     """Lối tắt tìm kiếm động trong Tra cứu lịch sử (Search Shortcuts / Presets)"""
     __tablename__ = "search_shortcuts"
@@ -313,4 +415,59 @@ class SearchShortcut(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     camera = relationship("Camera")
+
+
+class KnownPerson(Base):
+    """Danh bạ nhân sự / người quen để nhận diện danh tính & đọc tên"""
+    __tablename__ = "known_persons"
+    __table_args__ = {'mysql_charset': 'utf8mb4', 'mysql_collate': 'utf8mb4_unicode_ci'}
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    person_code = Column(String(50), unique=True, nullable=True, index=True)
+    full_name = Column(String(150), nullable=False, index=True)
+    department = Column(String(150), nullable=True)
+    group_type = Column(String(30), default="STAFF", nullable=False)  # STAFF, VIP, WARNING
+    custom_voice_text = Column(String(255), nullable=True)
+    avatar_path = Column(String(500), nullable=True)
+    note = Column(Text, nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+    faces = relationship("KnownPersonFace", back_populates="person", cascade="all, delete-orphan")
+    appearance_caches = relationship("PersonAppearanceCache", back_populates="person", cascade="all, delete-orphan")
+
+
+class KnownPersonFace(Base):
+    """Các mẫu khuôn mặt đã đăng ký hoặc train bổ sung từ ảnh camera thực tế"""
+    __tablename__ = "known_person_faces"
+    __table_args__ = {'mysql_charset': 'utf8mb4', 'mysql_collate': 'utf8mb4_unicode_ci'}
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    person_id = Column(Integer, ForeignKey("known_persons.id", ondelete="CASCADE"), nullable=False, index=True)
+    image_path = Column(String(500), nullable=False)
+    embedding_json = Column(Text, nullable=False)
+    face_score = Column(Float, default=0.0, nullable=False)
+    source = Column(String(30), default="upload", nullable=False)  # upload, trained_from_log
+    source_log_id = Column(BigInteger, nullable=True)
+    created_at = Column(DateTime, default=datetime.now)
+
+    person = relationship("KnownPerson", back_populates="faces")
+
+
+class PersonAppearanceCache(Base):
+    """Bộ nhớ trang phục ngắn hạn trong ca (12h) hỗ trợ nhận diện khi quay lưng / khuất mặt"""
+    __tablename__ = "person_appearance_cache"
+    __table_args__ = {'mysql_charset': 'utf8mb4', 'mysql_collate': 'utf8mb4_unicode_ci'}
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    person_id = Column(Integer, ForeignKey("known_persons.id", ondelete="CASCADE"), nullable=False, index=True)
+    camera_id = Column(Integer, nullable=True)
+    appearance_embedding_json = Column(Text, nullable=False)
+    sample_image_path = Column(String(500), nullable=True)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.now)
+
+    person = relationship("KnownPerson", back_populates="appearance_caches")
+
 

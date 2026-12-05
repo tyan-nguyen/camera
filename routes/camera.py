@@ -5,7 +5,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from database import get_db, SessionLocal
-from models import Camera, UserRoleEnum, ActionGroup, User
+from models import Camera, UserRoleEnum, ActionGroup, User, PersonMonitoringEventType
 from schemas import CameraCreate, CameraResponse, CameraUpdate, CameraReorderRequest
 from auth_utils import require_roles, get_current_user_optional, get_current_user
 
@@ -19,10 +19,35 @@ def set_stream_manager(sm):
 
 admin_only = require_roles([UserRoleEnum.ADMIN.value])
 
+def _resolve_person_event_types(db: Session, event_type_ids: Optional[List[int]]) -> List[PersonMonitoringEventType]:
+    if not event_type_ids:
+        return []
+    clean_ids = []
+    seen = set()
+    for raw_id in event_type_ids:
+        try:
+            eid = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        if eid > 0 and eid not in seen:
+            seen.add(eid)
+            clean_ids.append(eid)
+    if not clean_ids:
+        return []
+    found = db.query(PersonMonitoringEventType).filter(PersonMonitoringEventType.id.in_(clean_ids)).all()
+    found_map = {et.id: et for et in found}
+    return [found_map[eid] for eid in clean_ids if eid in found_map]
+
 def build_camera_response(cam: Camera) -> CameraResponse:
     ag_name = cam.action_group.name if cam.action_group else None
     ag_front_name = cam.action_group_front.name if getattr(cam, "action_group_front", None) else None
     ag_rear_name = cam.action_group_rear.name if getattr(cam, "action_group_rear", None) else None
+    assigned_ets = list(getattr(cam, "person_event_types", None) or [])
+    person_event_type_ids = [et.id for et in assigned_ets]
+    person_event_types_data = [
+        {"id": et.id, "code": et.code, "name": et.name, "color": et.color or "amber", "is_active": bool(et.is_active)}
+        for et in assigned_ets
+    ]
     return CameraResponse(
         id=cam.id,
         camera_name=cam.camera_name,
@@ -44,6 +69,13 @@ def build_camera_response(cam: Camera) -> CameraResponse:
         traffic_direction=cam.traffic_direction or "TWO_WAY",
         detection_zone=cam.detection_zone,
         webhook_events=cam.webhook_events or "CREATE,UPDATE",
+        person_cooldown_seconds=cam.person_cooldown_seconds if getattr(cam, "person_cooldown_seconds", None) is not None else 15,
+        person_alert_enabled=bool(cam.person_alert_enabled) if getattr(cam, "person_alert_enabled", None) is not None else True,
+        person_in_direction=getattr(cam, "person_in_direction", None) or "TOP_TO_BOTTOM",
+        person_direction_filter=getattr(cam, "person_direction_filter", None) or "BOTH",
+        person_identify_enabled=bool(getattr(cam, "person_identify_enabled", False)),
+        person_event_type_ids=person_event_type_ids,
+        person_event_types=person_event_types_data,
         created_at=cam.created_at,
         updated_at=cam.updated_at
     )
@@ -153,12 +185,20 @@ def create_camera(cam_in: CameraCreate, db: Session = Depends(get_db), current_u
         action_group_rear_id=cam_in.action_group_rear_id,
         traffic_direction=cam_in.traffic_direction or "TWO_WAY",
         detection_zone=cam_in.detection_zone,
-        webhook_events=cam_in.webhook_events or "CREATE,UPDATE"
+        webhook_events=cam_in.webhook_events or "CREATE,UPDATE",
+        person_cooldown_seconds=max(1, int(cam_in.person_cooldown_seconds)) if cam_in.person_cooldown_seconds is not None else 15,
+        person_alert_enabled=bool(cam_in.person_alert_enabled) if cam_in.person_alert_enabled is not None else True,
+        person_in_direction=(cam_in.person_in_direction or "TOP_TO_BOTTOM").strip().upper(),
+        person_direction_filter=(cam_in.person_direction_filter or "BOTH").strip().upper(),
+        person_identify_enabled=bool(getattr(cam_in, "person_identify_enabled", False)),
     )
+    if cam_in.person_event_type_ids:
+        new_cam.person_event_types = _resolve_person_event_types(db, cam_in.person_event_type_ids)
     db.add(new_cam)
     db.commit()
     db.refresh(new_cam)
 
+    assigned_et_ids = [et.id for et in (new_cam.person_event_types or [])]
     if stream_manager_ref and new_cam.is_active:
         import threading
         threading.Thread(
@@ -170,7 +210,12 @@ def create_camera(cam_in: CameraCreate, db: Session = Depends(get_db), current_u
                 target_fps=new_cam.target_fps,
                 detection_zone=new_cam.detection_zone,
                 camera_function=new_cam.camera_function,
-                is_recording=new_cam.is_recording
+                is_recording=new_cam.is_recording,
+                person_in_direction=new_cam.person_in_direction,
+                person_direction_filter=new_cam.person_direction_filter,
+                person_cooldown_seconds=new_cam.person_cooldown_seconds,
+                person_identify_enabled=bool(new_cam.person_identify_enabled),
+                person_event_type_ids=assigned_et_ids,
             ),
             daemon=True
         ).start()
@@ -232,10 +277,23 @@ def update_camera(camera_id: int, cam_in: CameraUpdate, db: Session = Depends(ge
         cam.traffic_direction = cam_in.traffic_direction.strip().upper()
     if cam_in.webhook_events is not None:
         cam.webhook_events = cam_in.webhook_events.strip()
+    if cam_in.person_cooldown_seconds is not None:
+        cam.person_cooldown_seconds = max(1, int(cam_in.person_cooldown_seconds))
+    if cam_in.person_alert_enabled is not None:
+        cam.person_alert_enabled = bool(cam_in.person_alert_enabled)
+    if cam_in.person_in_direction is not None:
+        cam.person_in_direction = cam_in.person_in_direction.strip().upper()
+    if cam_in.person_direction_filter is not None:
+        cam.person_direction_filter = cam_in.person_direction_filter.strip().upper()
+    if cam_in.person_identify_enabled is not None:
+        cam.person_identify_enabled = bool(cam_in.person_identify_enabled)
+    if "person_event_type_ids" in cam_in.model_fields_set:
+        cam.person_event_types = _resolve_person_event_types(db, cam_in.person_event_type_ids)
 
     db.commit()
     db.refresh(cam)
 
+    assigned_et_ids = [et.id for et in (cam.person_event_types or [])]
     if stream_manager_ref:
         stream_manager_ref.update_camera_runtime(
             camera_id=cam.id,
@@ -245,7 +303,12 @@ def update_camera(camera_id: int, cam_in: CameraUpdate, db: Session = Depends(ge
             detection_zone=cam.detection_zone,
             camera_function=cam.camera_function,
             is_active=cam.is_active,
-            is_recording=cam.is_recording
+            is_recording=cam.is_recording,
+            person_in_direction=cam.person_in_direction,
+            person_direction_filter=cam.person_direction_filter,
+            person_cooldown_seconds=cam.person_cooldown_seconds,
+            person_identify_enabled=bool(cam.person_identify_enabled),
+            person_event_type_ids=assigned_et_ids,
         )
 
     return build_camera_response(cam)

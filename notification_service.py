@@ -150,4 +150,60 @@ class UnifiedNotificationService:
                 logger.info(f"Routing FCM Push to {len(tokens)} token(s) of authorized users: {authorized_user_ids} (condition: {push_cond})")
                 send_fcm_push(tokens, title=title, body=body, data=push_data)
 
+    def dispatch_person_event(self, event_data: Dict[str, Any]):
+        """
+        Phát tán sự kiện phát hiện người ra các kênh:
+        1. Gửi WebSocket realtime 'person_detected' tới WebApp (lọc theo quyền camera).
+        2. Gửi Push Notification qua Firebase FCM nếu camera bật person_alert_enabled.
+        """
+        camera_id = event_data.get("camera_id")
+        camera_name = event_data.get("camera_name", f"Camera #{camera_id}")
+        zone_name = event_data.get("zone_name", "Khu vực")
+        direction = str(event_data.get("direction") or "APPEAR").upper()
+        person_count = int(event_data.get("person_count", 1) or 1)
+        summary = event_data.get("summary") or f"Phát hiện {person_count} người xuất hiện"
+        person_name = event_data.get("person_name")
+        alert_enabled = bool(event_data.get("person_alert_enabled", True))
+
+        authorized_user_ids = self.get_authorized_user_ids_for_camera(camera_id) if camera_id else set()
+        event_data["authorized_user_ids"] = list(authorized_user_ids)
+
+        if self.websocket_manager:
+            self.websocket_manager.broadcast_sync({
+                "event": "person_detected",
+                "data": event_data,
+            })
+
+        if alert_enabled and authorized_user_ids:
+            tokens = self.get_device_tokens_for_users(authorized_user_ids)
+            if tokens:
+                if person_name == "Người lạ":
+                    title = f"🚨 NGƯỜI LẠ ({camera_name})"
+                elif person_name:
+                    title = f"🪪 {person_name} - {camera_name}"
+                elif direction == "IN":
+                    title = f"🚶 NGƯỜI ĐI VÀO ({person_count}): {camera_name}"
+                elif direction == "OUT":
+                    title = f"🚶 NGƯỜI ĐI RA ({person_count}): {camera_name}"
+                else:
+                    title = f"🚶 PHÁT HIỆN NGƯỜI ({person_count}): {camera_name}"
+                body = f"{camera_name} ({zone_name}) - {summary}"
+                push_data = {
+                    "event_type": "person_detected",
+                    "event_id": str(event_data.get("id", "")),
+                    "camera_id": str(camera_id),
+                    "camera_name": str(camera_name),
+                    "direction": direction,
+                    "person_count": str(person_count),
+                    "person_name": str(person_name or ""),
+                    "known_person_id": str(event_data.get("known_person_id") or ""),
+                    "zone_code": str(event_data.get("zone_code", "")),
+                    "zone_name": str(zone_name),
+                    "summary": str(summary),
+                    "image_full_path": str(event_data.get("image_full_path", "")),
+                    "image_crop_path": str(event_data.get("image_crop_path", "")),
+                    "detected_at": str(event_data.get("detected_at", "")),
+                }
+                send_fcm_push(tokens, title=title, body=body, data=push_data)
+
 notification_service = UnifiedNotificationService()
