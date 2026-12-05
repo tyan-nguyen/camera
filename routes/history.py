@@ -16,7 +16,7 @@ from sqlalchemy import desc
 
 from config import settings
 from database import get_db
-from models import VehicleLog, Camera, ActionGroup, UserRoleEnum
+from models import VehicleLog, Camera, ActionGroup, UserRoleEnum, DEFAULT_ZONE_LABELS
 from schemas import (
     PaginatedVehicleLogs,
     VehicleLogResponse,
@@ -240,10 +240,7 @@ def export_vehicle_logs_excel(
     cameras = db.query(Camera).all()
     cam_dict = {c.id: c.camera_name for c in cameras}
 
-    zone_labels = {
-        "TRUONGLAI": "Trường Lái",
-        "KHO_BAI": "Kho Bãi",
-    }
+    zone_labels = dict(DEFAULT_ZONE_LABELS)
     for c in cameras:
         if c.zone_code and c.zone_name and c.zone_code not in zone_labels:
             zone_labels[c.zone_code] = c.zone_name

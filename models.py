@@ -33,6 +33,14 @@ class TrafficDirectionEnum(str, enum.Enum):
     OUT_ALL = "OUT_ALL"                  # Cổng 2 Làn Riêng: Làn RA riêng biệt (Mọi góc chụp đều là xe ra)
     IN_ALL = "IN_ALL"                    # Cổng 2 Làn Riêng: Làn VÀO riêng biệt (Mọi góc chụp đều là xe vào)
 
+DEFAULT_ZONE_LABELS = {
+    "TRUONGLAI": "Trường Lái",
+    "KHO_BAI": "Kho Bãi",
+    "GS_PHONGTHI": "Giám sát phòng thi",
+    "TRU_SO": "Trụ Sở",
+    "KHO_XE": "Bãi Xe",
+}
+
 # Bảng liên kết nhiều - nhiều: Phân quyền Camera cho từng Tài khoản người dùng
 user_camera_permissions = Table(
     "user_camera_permissions",
@@ -127,7 +135,7 @@ class Camera(Base):
     is_recording = Column(Boolean, default=False)  # Bật/Tắt lưu video riêng cho camera này
     display_order = Column(Integer, default=0, nullable=False, index=True)  # Số thứ tự hiển thị trên Live Dashboard
     
-    # 1. Nhóm theo vùng (TRUONGLAI, KHO_BAI, TRU_SO...)
+    # 1. Nhóm theo vùng (TRUONGLAI, KHO_BAI, GS_PHONGTHI, TRU_SO...)
     zone_code = Column(String(50), default="TRUONGLAI", index=True)
     zone_name = Column(String(100), default="Trường Lái")
     
@@ -401,7 +409,7 @@ class SearchShortcut(Base):
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     name = Column(String(100), nullable=False)                                # Tên hiển thị lối tắt
     camera_id = Column(Integer, ForeignKey("cameras.id", ondelete="SET NULL"), nullable=True, index=True) # Camera lọc
-    zone_code = Column(String(50), nullable=True)                             # Vùng: TRUONGLAI, KHO_BAI...
+    zone_code = Column(String(50), nullable=True)                             # Vùng: TRUONGLAI, KHO_BAI, GS_PHONGTHI...
     vehicle_type = Column(String(50), nullable=True)                          # car, motorcycle
     vehicle_view = Column(String(50), nullable=True)                          # front, rear, unknown
     vehicle_classification = Column(String(50), nullable=True)                # INTERNAL_VALID, INTERNAL_UNPLANNED, EXTERNAL_UNKNOWN

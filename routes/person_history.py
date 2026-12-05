@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
 from database import get_db
-from models import PersonLog, Camera, UserRoleEnum
+from models import PersonLog, Camera, UserRoleEnum, DEFAULT_ZONE_LABELS
 from schemas import PaginatedPersonLogs, PersonLogResponse, BatchDeleteLogsRequest
 from auth_utils import get_current_user, get_current_user_optional, require_roles
 from websocket_manager import websocket_manager
@@ -223,7 +223,7 @@ def export_person_logs_excel(
 
     cameras = db.query(Camera).all()
     cam_dict = {c.id: c.camera_name for c in cameras}
-    zone_labels = {"TRUONGLAI": "Trường Lái", "KHO_BAI": "Kho Bãi", "TRU_SO": "Trụ Sở", "KHO_XE": "Bãi Xe"}
+    zone_labels = dict(DEFAULT_ZONE_LABELS)
     for c in cameras:
         if c.zone_code and c.zone_name and c.zone_code not in zone_labels:
             zone_labels[c.zone_code] = c.zone_name

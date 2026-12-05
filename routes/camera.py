@@ -5,7 +5,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from database import get_db, SessionLocal
-from models import Camera, UserRoleEnum, ActionGroup, User, PersonMonitoringEventType
+from models import Camera, UserRoleEnum, ActionGroup, User, PersonMonitoringEventType, DEFAULT_ZONE_LABELS
 from schemas import CameraCreate, CameraResponse, CameraUpdate, CameraReorderRequest
 from auth_utils import require_roles, get_current_user_optional, get_current_user
 
@@ -146,8 +146,9 @@ def get_all_zones(db: Session = Depends(get_db)):
             })
     if not result:
         result = [
-            {"zone_code": "TRUONGLAI", "zone_name": "Trường Lái"},
-            {"zone_code": "KHO_BAI", "zone_name": "Kho Bãi"}
+            {"zone_code": code, "zone_name": name}
+            for code, name in DEFAULT_ZONE_LABELS.items()
+            if code in ("TRUONGLAI", "KHO_BAI", "GS_PHONGTHI")
         ]
     return result
 
@@ -164,7 +165,7 @@ def get_camera_by_id(camera_id: int, request: Request, db: Session = Depends(get
 @router.post("", response_model=CameraResponse, status_code=status.HTTP_201_CREATED)
 def create_camera(cam_in: CameraCreate, db: Session = Depends(get_db), current_user=Depends(admin_only)):
     zone_code = (cam_in.zone_code or "TRUONGLAI").strip().upper()
-    zone_name = cam_in.zone_name.strip() if cam_in.zone_name else ("Trường Lái" if zone_code == "TRUONGLAI" else "Kho Bãi")
+    zone_name = cam_in.zone_name.strip() if (cam_in.zone_name and cam_in.zone_name.strip()) else DEFAULT_ZONE_LABELS.get(zone_code, zone_code)
     camera_function = (cam_in.camera_function or "ANPR").strip().upper()
 
     camera_code = cam_in.camera_code.strip() if (cam_in.camera_code and cam_in.camera_code.strip()) else None
@@ -244,6 +245,8 @@ def update_camera(camera_id: int, cam_in: CameraUpdate, db: Session = Depends(ge
         cam.display_order = cam_in.display_order if cam_in.display_order is not None else 0
     if cam_in.zone_code is not None:
         cam.zone_code = cam_in.zone_code.strip().upper()
+        if cam_in.zone_name is None:
+            cam.zone_name = DEFAULT_ZONE_LABELS.get(cam.zone_code, cam.zone_code)
     if cam_in.zone_name is not None:
         cam.zone_name = cam_in.zone_name.strip()
     if cam_in.camera_function is not None:

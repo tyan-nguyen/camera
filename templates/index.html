@@ -316,6 +316,10 @@
                         class="zone-filter-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-all border border-slate-700/80">
                         📦 Kho Bãi
                     </button>
+                    <button onclick="setDashboardZoneFilter('GS_PHONGTHI')" id="zone-btn-GS_PHONGTHI"
+                        class="zone-filter-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-all border border-slate-700/80">
+                        🎓 Giám Sát Phòng Thi
+                    </button>
                 </div>
 
                 <div class="flex items-center space-x-2 text-xs">
@@ -541,6 +545,7 @@
                             <option value="">-- Tất cả Vùng --</option>
                             <option value="TRUONGLAI">🚗 Trường Lái</option>
                             <option value="KHO_BAI">📦 Kho Bãi</option>
+                            <option value="GS_PHONGTHI">🎓 Giám Sát Phòng Thi</option>
                         </select>
                     </div>
 
@@ -781,6 +786,7 @@
                             <option value="">-- Tất cả Vùng --</option>
                             <option value="TRUONGLAI">🚗 Trường Lái</option>
                             <option value="KHO_BAI">📦 Kho Bãi</option>
+                            <option value="GS_PHONGTHI">🎓 Giám Sát Phòng Thi</option>
                             <option value="TRU_SO">🏢 Trụ Sở</option>
                             <option value="KHO_XE">🚜 Bãi Xe</option>
                         </select>
@@ -1262,7 +1268,7 @@
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div>
                     <h2 class="text-lg sm:text-xl font-bold text-white">Quản Lý Phân Loại & Luồng Camera</h2>
-                    <p class="text-xs text-slate-400 mt-0.5">Phân loại theo Vùng (Trường lái, Kho bãi), Chức năng (Đọc biển số, Quan sát) & Gán Nhóm Hành Động Webhook</p>
+                    <p class="text-xs text-slate-400 mt-0.5">Phân loại theo Vùng (Trường lái, Kho bãi, Giám sát phòng thi), Chức năng (Đọc biển số, Quan sát) & Gán Nhóm Hành Động Webhook</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                     <button onclick="openPersonSchedulesModal()"
@@ -2421,6 +2427,7 @@
                         <select id="cam-form-zone" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm focus:border-blue-500 text-slate-200">
                             <option value="TRUONGLAI">🚗 Trường Lái (TRUONGLAI)</option>
                             <option value="KHO_BAI">📦 Kho Bãi (KHO_BAI)</option>
+                            <option value="GS_PHONGTHI">🎓 Giám Sát Phòng Thi (GS_PHONGTHI)</option>
                             <option value="TRU_SO">🏢 Trụ Sở Chính (TRU_SO)</option>
                             <option value="KHO_XE">🚜 Bãi Xe Chuyên Dụng (KHO_XE)</option>
                         </select>
@@ -3558,6 +3565,7 @@
                             <option value="">-- Tất cả Vùng --</option>
                             <option value="TRUONGLAI">🚗 Trường Lái</option>
                             <option value="KHO_BAI">📦 Kho Bãi</option>
+                            <option value="GS_PHONGTHI">🎓 Giám Sát Phòng Thi</option>
                         </select>
                     </div>
                 </div>
@@ -4130,10 +4138,35 @@
             document.getElementById('mobile-menu-drawer').classList.add('hidden');
         }
 
-        /* --- ZONE FILTERING --- */
+        /* --- ZONE FILTERING & HELPERS --- */
+        const ZONE_LABELS_MAP = {
+            'TRUONGLAI': 'Trường Lái',
+            'KHO_BAI': 'Kho Bãi',
+            'GS_PHONGTHI': 'Giám sát phòng thi',
+            'TRU_SO': 'Trụ Sở',
+            'KHO_XE': 'Bãi Xe'
+        };
+
+        function getZoneLabel(zoneCode, fallbackName) {
+            const code = (zoneCode || '').toUpperCase().trim();
+            if (ZONE_LABELS_MAP[code]) return ZONE_LABELS_MAP[code];
+            return fallbackName || code || 'Trường Lái';
+        }
+
+        function renderZoneBadge(zoneCode, fallbackName) {
+            const code = (zoneCode || 'TRUONGLAI').toUpperCase().trim();
+            const label = getZoneLabel(code, fallbackName);
+            let cls = 'bg-cyan-500/20 text-cyan-300';
+            if (code === 'KHO_BAI') cls = 'bg-amber-500/20 text-amber-300';
+            else if (code === 'GS_PHONGTHI') cls = 'bg-violet-500/20 text-violet-300';
+            else if (code === 'TRU_SO') cls = 'bg-emerald-500/20 text-emerald-300';
+            else if (code === 'KHO_XE') cls = 'bg-indigo-500/20 text-indigo-300';
+            return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${cls}">${label}</span>`;
+        }
+
         function setDashboardZoneFilter(zone) {
             currentDashboardZone = zone;
-            ['ALL', 'TRUONGLAI', 'KHO_BAI'].forEach(z => {
+            ['ALL', 'TRUONGLAI', 'KHO_BAI', 'GS_PHONGTHI'].forEach(z => {
                 const btn = document.getElementById(`zone-btn-${z}`);
                 if (btn) {
                     if (z === zone) {
@@ -4345,7 +4378,7 @@
                         </div>
                         ${cam.camera_code ? `<div class="text-[11px] font-mono text-cyan-400 flex items-center gap-1 mt-0.5" title="Mã đồng bộ Webhook API: ${cam.camera_code}"><i class="fa-solid fa-code text-[9px] text-cyan-500"></i>${cam.camera_code}</div>` : '<div class="text-[10px] text-slate-500 italic mt-0.5">Chưa đặt mã API</div>'}
                     </td>
-                    <td class="p-3 sm:p-4"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${cam.zone_code === 'KHO_BAI' ? 'bg-amber-500/20 text-amber-300' : 'bg-cyan-500/20 text-cyan-300'}">${cam.zone_name || cam.zone_code}</span></td>
+                    <td class="p-3 sm:p-4">${renderZoneBadge(cam.zone_code, cam.zone_name)}</td>
                     <td class="p-3 sm:p-4">
                         <div>${renderCameraFunctionBadge(cam.camera_function)}</div>
                         ${['PERSON_DETECTION', 'PERSON_PRESENCE', 'ANPR_AND_PERSON'].includes((cam.camera_function || '').toUpperCase()) ? `
@@ -4465,8 +4498,7 @@
             const parts = [];
             if (s.camera_name) parts.push(`Camera: ${s.camera_name}`);
             if (s.zone_code) {
-                const zname = s.zone_code === 'TRUONGLAI' ? 'Trường Lái' : s.zone_code === 'KHO_BAI' ? 'Kho Bãi' : s.zone_code;
-                parts.push(`Vùng: ${zname}`);
+                parts.push(`Vùng: ${getZoneLabel(s.zone_code)}`);
             }
             if (s.vehicle_type) parts.push(`Loại xe: ${s.vehicle_type === 'car' ? 'Ô tô' : 'Xe máy'}`);
             if (s.vehicle_view) {
@@ -4581,8 +4613,7 @@
                 const criteriaBadges = [];
                 if (s.camera_name) criteriaBadges.push(`<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[11px]"><i class="fa-solid fa-camera mr-1 text-slate-400"></i>${s.camera_name}</span>`);
                 if (s.zone_code) {
-                    const zlabel = s.zone_code === 'TRUONGLAI' ? 'Trường Lái' : s.zone_code === 'KHO_BAI' ? 'Kho Bãi' : s.zone_code;
-                    criteriaBadges.push(`<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[11px]"><i class="fa-solid fa-location-dot mr-1 text-cyan-400"></i>${zlabel}</span>`);
+                    criteriaBadges.push(`<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[11px]"><i class="fa-solid fa-location-dot mr-1 text-cyan-400"></i>${getZoneLabel(s.zone_code)}</span>`);
                 }
                 if (s.vehicle_type) {
                     const vlabel = s.vehicle_type === 'car' ? 'Ô Tô' : 'Xe Máy';
@@ -4990,10 +5021,7 @@
             const camId = document.getElementById('cam-form-id').value;
             const isEdit = !!camId;
             const zoneCode = document.getElementById('cam-form-zone').value;
-            let zoneName = "Trường Lái";
-            if (zoneCode === 'KHO_BAI') zoneName = "Kho Bãi";
-            else if (zoneCode === 'TRU_SO') zoneName = "Trụ Sở";
-            else if (zoneCode === 'KHO_XE') zoneName = "Bãi Xe";
+            const zoneName = getZoneLabel(zoneCode);
 
             const agFrontVal = document.getElementById('cam-form-ag-front') ? document.getElementById('cam-form-ag-front').value : '';
             const agRearVal = document.getElementById('cam-form-ag-rear') ? document.getElementById('cam-form-ag-rear').value : '';
@@ -6987,9 +7015,7 @@
                 }
 
                 tbody.innerHTML = items.map(item => {
-                    const zoneBadge = item.zone_code === 'KHO_BAI' 
-                        ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">Kho Bãi</span>`
-                        : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-300">Trường Lái</span>`;
+                    const zoneBadge = renderZoneBadge(item.zone_code);
                     const isChecked = selectedHistoryLogIds.has(item.id) ? 'checked' : '';
 
                     return `
@@ -7044,9 +7070,7 @@
             tbody.innerHTML = items.map(item => {
                 const statusBadge = renderActionStatusBadge(item.action_status, item.summary, item.vehicle_classification);
                 const syncBadge = renderSyncStatusBadge(item.sync_status, item.sync_error);
-                const zoneBadge = item.zone_code === 'KHO_BAI' 
-                    ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">Kho Bãi</span>`
-                    : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-300">Trường Lái</span>`;
+                const zoneBadge = renderZoneBadge(item.zone_code);
                 const isChecked = selectedHistoryLogIds.has(item.id) ? 'checked' : '';
 
                 return `
@@ -10192,9 +10216,7 @@
         }
 
         function renderDashboardPersonRowHtml(d) {
-            const zoneBadge = d.zone_code === 'KHO_BAI'
-                ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">Kho Bãi</span>`
-                : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-300">${d.zone_name || 'Trường Lái'}</span>`;
+            const zoneBadge = renderZoneBadge(d.zone_code, d.zone_name);
             const safeCam = (d.camera_name || `Camera #${d.camera_id}`).replace(/'/g, "\\'");
             const clipLabel = `NGUOI_${d.direction || 'APPEAR'}`;
             return `
@@ -10391,9 +10413,7 @@
             }
 
             tbody.innerHTML = items.map(item => {
-                const zoneBadge = item.zone_code === 'KHO_BAI'
-                    ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">Kho Bãi</span>`
-                    : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-300">${item.zone_code === 'TRUONGLAI' ? 'Trường Lái' : (item.zone_code || '-')}</span>`;
+                const zoneBadge = renderZoneBadge(item.zone_code);
                 const isChecked = selectedPersonLogIds.has(item.id) ? 'checked' : '';
                 const safeCam = (item.camera_name || `Cam #${item.camera_id}`).replace(/'/g, "\\'");
                 const clipLabel = `NGUOI_${item.direction || 'APPEAR'}`;

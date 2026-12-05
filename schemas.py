@@ -147,7 +147,7 @@ class CameraBase(BaseModel):
     is_active: bool = True
     is_recording: bool = False             # Bật/Tắt lưu video cho camera này
     display_order: int = 0                 # Số thứ tự hiển thị trên Live Dashboard
-    zone_code: str = "TRUONGLAI"           # TRUONGLAI, KHO_BAI, TRU_SO...
+    zone_code: str = "TRUONGLAI"           # TRUONGLAI, KHO_BAI, GS_PHONGTHI, TRU_SO...
     zone_name: str = "Trường Lái"
     camera_function: str = "ANPR"          # ANPR (Đọc biển số), SURVEILLANCE (Quan sát)
     action_group_id: Optional[int] = None

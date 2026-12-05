@@ -216,7 +216,7 @@ Tất cả endpoint trong nhóm này yêu cầu quyền **`admin`**.
 
 ### `GET /api/v1/cameras`
 - **Query Params:**
-  - `zone_code` *(string, optional)*: VD `TRUONGLAI`, `KHO_BAI`, hoặc `ALL`
+  - `zone_code` *(string, optional)*: VD `TRUONGLAI`, `KHO_BAI`, `GS_PHONGTHI`, hoặc `ALL`
   - `camera_function` *(string, optional)*: `ANPR`, `PERSON_DETECTION`, `PERSON_PRESENCE`, `ANPR_AND_PERSON`, `SURVEILLANCE`, hoặc `ALL`
 - **Lưu ý phân quyền:** User có role `quan_sat` sẽ nhận `detection_zone`, `action_group_name`, `action_group_front_name`, `action_group_rear_name` là `null`.
 
