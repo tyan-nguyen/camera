@@ -170,14 +170,6 @@
                     class="tab-btn px-3.5 py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition-all duration-200 flex items-center">
                     <i class="fa-solid fa-person-walking mr-2"></i>Phát Hiện Người
                 </button>
-                <button onclick="switchTab('cameras')" id="tab-cameras"
-                    class="tab-btn role-admin-only px-3.5 py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition-all duration-200 flex items-center">
-                    <i class="fa-solid fa-camera mr-2"></i>Quản Lý Camera
-                </button>
-                <button onclick="switchTab('settings')" id="tab-settings"
-                    class="tab-btn role-admin-only px-3.5 py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition-all duration-200 flex items-center">
-                    <i class="fa-solid fa-sliders mr-2"></i>Cấu Hình Hệ Thống
-                </button>
             </nav>
 
             <!-- Header Controls & User Profile -->
@@ -221,6 +213,14 @@
                             <button onclick="openChangePasswordModal()" class="w-full text-left px-3 py-2 rounded-xl text-xs text-slate-300 hover:text-white hover:bg-slate-800/80 flex items-center space-x-2 transition-colors">
                                 <i class="fa-solid fa-key text-blue-400 w-4"></i>
                                 <span>Đổi Mật Khẩu</span>
+                            </button>
+                            <button onclick="switchTabFromDropdown('cameras')" id="dropdown-tab-cameras" class="role-admin-only hidden w-full text-left px-3 py-2 rounded-xl text-xs text-slate-300 hover:text-white hover:bg-slate-800/80 flex items-center space-x-2 transition-colors">
+                                <i class="fa-solid fa-camera text-indigo-400 w-4"></i>
+                                <span>Quản Lý Camera</span>
+                            </button>
+                            <button onclick="switchTabFromDropdown('settings')" id="dropdown-tab-settings" class="role-admin-only hidden w-full text-left px-3 py-2 rounded-xl text-xs text-slate-300 hover:text-white hover:bg-slate-800/80 flex items-center space-x-2 transition-colors">
+                                <i class="fa-solid fa-sliders text-violet-400 w-4"></i>
+                                <span>Cấu Hình Hệ Thống</span>
                             </button>
                             <button onclick="openUsersManagementModal()" id="btn-manage-users" class="hidden w-full text-left px-3 py-2 rounded-xl text-xs text-slate-300 hover:text-white hover:bg-slate-800/80 flex items-center space-x-2 transition-colors">
                                 <i class="fa-solid fa-users-gear text-emerald-400 w-4"></i>
@@ -4076,6 +4076,7 @@
                 const page = document.getElementById(`page-${t}`);
                 const btn = document.getElementById(`tab-${t}`);
                 const mobBtn = document.getElementById(`mob-tab-${t}`);
+                const dropdownBtn = document.getElementById(`dropdown-tab-${t}`);
                 if (page) page.classList.toggle('hidden', t !== tabId);
                 if (btn) {
                     if (t === tabId) {
@@ -4095,7 +4096,25 @@
                         mobBtn.classList.add('text-slate-300', 'bg-slate-900/80', 'border-slate-800');
                     }
                 }
+                if (dropdownBtn) {
+                    if (t === tabId) {
+                        dropdownBtn.classList.add('bg-blue-600/20', 'text-blue-300', 'font-semibold');
+                        dropdownBtn.classList.remove('text-slate-300', 'hover:text-white', 'hover:bg-slate-800/80');
+                    } else {
+                        dropdownBtn.classList.remove('bg-blue-600/20', 'text-blue-300', 'font-semibold');
+                        dropdownBtn.classList.add('text-slate-300', 'hover:text-white', 'hover:bg-slate-800/80');
+                    }
+                }
             });
+
+            const userProfileBtn = document.getElementById('user-profile-btn');
+            if (userProfileBtn) {
+                const isAdminDropdownTab = (tabId === 'cameras' || tabId === 'settings');
+                userProfileBtn.classList.toggle('border-blue-500', isAdminDropdownTab);
+                userProfileBtn.classList.toggle('ring-1', isAdminDropdownTab);
+                userProfileBtn.classList.toggle('ring-blue-500/40', isAdminDropdownTab);
+                userProfileBtn.classList.toggle('border-slate-700', !isAdminDropdownTab);
+            }
 
             // Luôn đồng bộ lại hiển thị menu theo quyền hạn
             applyUserPermissions();
@@ -4136,6 +4155,12 @@
         function switchTabMobile(tabId) {
             switchTab(tabId);
             document.getElementById('mobile-menu-drawer').classList.add('hidden');
+        }
+
+        function switchTabFromDropdown(tabId) {
+            const menu = document.getElementById('user-dropdown-menu');
+            if (menu) menu.classList.add('hidden');
+            switchTab(tabId);
         }
 
         /* --- ZONE FILTERING & HELPERS --- */
